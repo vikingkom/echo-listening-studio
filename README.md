@@ -2,6 +2,20 @@
 
 A listening and shadowing app for language learners: line-by-line playback with loop, auto-pause, speed and hidden-text modes, a saved word list, and lesson import from files, subtitles, YouTube links and other web links, with local Whisper transcription.
 
+## Use it without installing anything
+
+Open **<https://vikingkom.github.io/echo-listening-studio/>**. That copy has no Echo server behind it: add your Gemini API key in the study panel ("add your API key") and the page calls Gemini directly from your browser. The key stays in that browser only.
+
+- **Works there:** your own audio or video files (they stay on the device and play offline; Gemini gets a copy to transcribe), YouTube links (streamed, transcribed by Gemini straight from YouTube), subtitles and pasted text, word lookups, Explain and translations through Gemini, installing it to the home screen, and playing saved lessons offline.
+- **Needs the Echo server instead:** downloading from YouTube or other sites, YouTube's own captions, DeepL, the local AI (Ollama) and Parakeet/Whisper on your computer.
+- **Long recordings:** the whole file is sent to Gemini at once, so the lines arrive together when it finishes rather than piece by piece.
+
+GitHub Pages serves the `gh-pages` branch, which holds the `public/` folder. After changing the app, commit to `main` and update it with:
+
+```powershell
+git push origin main; git push origin "$(git subtree split --prefix public main):refs/heads/gh-pages" --force
+```
+
 ## Start it
 
 ```powershell
