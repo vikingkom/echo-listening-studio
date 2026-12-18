@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Echo listening studio</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#2440e6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Echo">
+<meta name="claude:search" content="A language-learning listening and shadowing player. Load audio or video with a transcript or subtitles, then play it line by line with loop, auto-pause, speed control and a hidden-text mode. Tap words for meanings, ask Claude to translate or explain lines, speak lines back for a score, and keep a saved word list. Run with its local server, it also imports YouTube links and transcribes audio with Whisper. Similar to transcript-based listening apps for language learners.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1120);--ink:light-dark(#141729,#eceef8);--mute:light-dark(#5b6077,#9ea4c2);--line:light-dark(#e3e6f0,#272b46);--soft:light-dark(#f3f5fc,#171a2f);--blue:light-dark(#2440e6,#1d31b4);--act:light-dark(#e6ebff,#222b66);--hot:#ff5a3c;--ok:light-dark(#0b7a43,#4fd18b);--bad:light-dark(#c42d1a,#ff8a78)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans",system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+h1,h2,h3{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0;font-weight:700}
+h3{font-size:19px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+button:hover{background:var(--soft)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.pri{background:var(--blue);color:#fff;border-color:transparent}
+.pri:hover{background:var(--blue);filter:brightness(1.12)}
+select,input,textarea{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 10px}
+textarea{width:100%;min-height:130px;resize:vertical}
+svg.i{width:22px;height:22px;fill:currentColor;flex:none}
+.hint{color:var(--mute);font-size:14px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(16px,2vw);border-bottom:1px solid var(--line)}
+header h1{font-size:26px;margin-right:auto;display:flex;align-items:center;gap:8px}
+#lesson{max-width:260px}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);min-height:0}
+#stage{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+video{width:100%;max-height:34vh;background:#000;display:block}
+#stage:not(.vid) video{display:none}
+#reattach,.note{margin:12px max(16px,2vw) 0;padding:12px 14px;border-radius:12px;background:var(--soft);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#ytBox{width:100%;aspect-ratio:16/9;max-height:34vh;background:#000}
+button.linkish{background:none;border:0;padding:0;min-height:0;color:light-dark(#2440e6,#9fb0ff);text-decoration:underline;font:inherit;cursor:pointer}
+#ytBox iframe{width:100%;height:100%;border:0;display:block}
+.grow{flex:1 1 220px}
+.bar{height:8px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue);border-radius:4px;transition:width .4s}
+a.btnlink{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);color:inherit;text-decoration:none}
+a.btnlink:hover{background:var(--bg)}
+#tx{overflow:auto;flex:1;position:relative;padding:10px max(12px,1.5vw) 48px}
+.row{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:8px;padding:10px 12px;border-radius:12px;cursor:pointer}
+.row:hover{background:var(--soft)}
+.row.on{background:var(--act)}
+.t{color:var(--mute);font-size:13px;padding-top:5px;font-variant-numeric:tabular-nums}
+.row.on .t{color:var(--hot);font-weight:700}
+.who{font-size:13px;color:var(--mute);font-weight:600}
+.s{font-size:19px;line-height:1.5;overflow-wrap:break-word}
+.row.on .s{font-weight:600}
+.tr{color:var(--mute);font-size:15px;margin-top:2px}
+/* with Translation on, only the current phrase shows its translation */
+.row:not(.on) .tr{display:none}
+.row.on .tr{color:var(--ink);opacity:.8;font-size:16px;margin-top:4px}
+.hide .row:not(.peek) .s,.hide .row:not(.peek) .tr{filter:blur(7px);user-select:none}
+.w{border-radius:4px;cursor:pointer}
+.w:hover{background:color-mix(in srgb,var(--hot) 24%,transparent)}
+.w.saved{text-decoration:underline 2px var(--hot);text-underline-offset:5px}
+.empty{padding:40px 12px;display:grid;gap:14px;justify-items:start;max-width:520px}
+.empty h2{font-size:32px}
+#study{overflow:auto;padding:18px max(16px,2vw) 30px;display:flex;flex-direction:column;gap:16px}
+#sMeta{color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+#sMeta label{display:flex;gap:6px;align-items:center;max-width:100%}
+#sMeta select{max-width:100%;flex:1 1 auto}
+#sLine{font-size:24px;line-height:1.45;font-weight:600}
+#sTr{font-size:17px;color:var(--mute)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.panel{background:var(--soft);border-radius:14px;padding:16px;display:grid;gap:10px}
+#sEx{white-space:pre-wrap;font-size:16px}
+.wh{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.wh h3{font-size:28px}
+.score{font:700 34px/1 Outfit,system-ui,sans-serif}
+.cmp span{margin-right:.3em}
+.cmp .hit{color:var(--ok)}
+.cmp .miss{color:var(--bad);text-decoration:underline wavy;text-underline-offset:4px}
+.cmp.cjk span{margin-right:0}
+.row2{display:flex;gap:8px;flex-wrap:wrap}
+.row2 input{flex:1 1 180px}
+.ef{display:grid;gap:8px}
+.ef label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+footer{background:var(--blue);color:#fff;padding:8px max(16px,2vw) calc(10px + env(safe-area-inset-bottom,0px))}
+#tl{position:relative;height:34px;margin-bottom:6px;cursor:pointer}
+#segs{position:absolute;inset:0}
+.seg{position:absolute;top:8px;bottom:8px;background:rgba(255,255,255,.3);border-radius:4px}
+.seg.on{background:var(--hot);top:4px;bottom:4px}
+#head{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+footer button,footer select{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+footer select option{color:#141729;background:#fff}
+footer button:hover{background:rgba(255,255,255,.14)}
+footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff}
+#play{width:54px;height:54px;border-radius:50%;background:#fff;color:#2440e6;border:0;padding:0}
+#play:hover{background:#fff;filter:brightness(.95)}
+#play svg{width:28px;height:28px}
+#time{margin-left:auto;font-variant-numeric:tabular-nums;font-size:14px;opacity:.9}
+#syncBar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.14)}
+#syncBar b{font-weight:600}
+.modal{position:fixed;inset:0;background:rgba(10,12,30,.55);display:none;place-items:center;padding:16px;z-index:20}
+.modal.open{display:grid}
+.card{background:var(--bg);color:var(--ink);border-radius:16px;max-width:640px;width:100%;max-height:92vh;overflow:auto;padding:22px;display:grid;gap:14px}
+.card h2{font-size:30px}
+.card label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.card label>*{color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.radio{display:flex!important;gap:8px;align-items:center;color:var(--ink)!important;font-size:15px!important}
+.radio input{min-height:auto;width:18px;height:18px}
+#wlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#wlist li{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:12px;border-radius:12px;background:var(--soft)}
+.ctx{color:var(--mute);font-size:14px;margin-top:4px}
+#toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30;max-width:min(90vw,480px);font-size:15px}
+.mob{display:none!important}
+.dev{color:var(--ok)}
+/* phones: the transcript fills the screen, the study panel is a sheet that slides up */
+@media(max-width:860px){
+ body{height:100dvh}
+ header{padding:max(6px,env(safe-area-inset-top)) 10px 6px;gap:6px}
+ header h1{font-size:20px;margin-right:0}
+ header h1 svg{width:24px!important;height:24px!important}
+ #lesson{max-width:none;flex:1 1 120px}
+ header button{min-height:40px;padding:0 10px}
+ main{display:block;min-height:0}
+ #stage{border-right:0;height:100%}
+ video,#ytBox{max-height:28vh}
+ #reattach,.note{margin:8px 10px 0;padding:10px 12px}
+ #tx{padding:6px 6px 40px}
+ .row{grid-template-columns:2.2em minmax(0,1fr);padding:8px;gap:4px}
+ .s{font-size:18px}
+ #study{position:fixed;left:0;right:0;bottom:0;top:10dvh;z-index:15;background:var(--bg);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.25);transform:translateY(105%);transition:transform .25s;padding:0 16px calc(30px + env(safe-area-inset-bottom,0px));visibility:hidden}
+ body.sheet #study{transform:none;visibility:visible}
+ .mob{display:inline-flex!important}
+ .sheetbar{display:flex!important;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--bg);padding:12px 0 8px;z-index:1;border-bottom:1px solid var(--line)}
+ footer{padding:6px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+ #tl{height:26px;margin-bottom:4px}
+ .ctl{gap:6px}
+ .ctl>.grp:first-child{width:100%;justify-content:center}
+ .ctl>.grp:nth-child(2){width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+ .ctl>.grp:nth-child(2)>*{flex:none;min-height:40px;padding:0 10px;font-size:15px}
+ #time{width:100%;text-align:center;margin:0;font-size:12px}
+ .two{grid-template-columns:minmax(0,1fr)}
+ #toast{bottom:170px}
+}
+@media(prefers-reduced-motion:reduce){#study{transition:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+ <h1><svg class="i" viewBox="0 0 24 24" style="width:30px;height:30px" aria-hidden="true"><circle cx="5" cy="12" r="2.6" fill="#ff5a3c"/><path d="M9.5 6.5a8 8 0 0 1 0 11" fill="none" stroke="#ff5a3c" stroke-width="2.2" stroke-linecap="round"/><path d="M13.5 3.5a12 12 0 0 1 0 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M17.5 1.5a15 15 0 0 1 0 21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity=".45"/></svg>Echo</h1>
+ <label for="lesson" class="hint" style="position:absolute;left:-9999px">Lesson</label>
+ <select id="lesson" aria-label="Lesson"></select>
+ <button id="bImport" class="pri">New lesson</button>
+ <button id="bWords">Words <span id="wc">0</span></button>
+ <button id="bDel" aria-label="Delete this lesson" title="Delete this lesson">Delete</button>
+</header>
+
+<main>
+ <section id="stage">
+  <video id="media" playsinline preload="metadata"></video>
+  <div id="ytBox" hidden><div id="yt"></div></div>
+  <div id="lbar" class="note" hidden></div>
+  <div id="reattach" hidden><span id="raMsg"></span><button id="bRa">Choose file</button><input id="fRa" type="file" accept="audio/*,video/*" hidden></div>
+  <div id="tx" aria-label="Transcript"></div>
+ </section>
+ <section id="study" aria-label="Study panel">
+  <div class="sheetbar mob"><h3>Study</h3><button id="bStudyX">Close</button></div>
+  <div id="sMeta"><span id="sPos"></span><label class="hint">Explain in <select id="native" aria-label="Explanation language"></select></label><label class="hint" id="aiPick" hidden>AI <select id="aiModel" aria-label="AI model"></select></label></div>
+  <div id="sLine"></div>
+  <div id="sTr"></div>
+  <div class="btns" id="aiBtns"><button id="bTr">Translate</button><button id="bEx">Explain</button><button id="bAll">Translate all lines</button><button id="bEdit">Edit line</button></div>
+  <p class="hint" id="dlInfo" style="margin:0" hidden></p>
+  <p class="hint" id="gmInfo" style="margin:0" hidden></p>
+  <p class="hint" id="aiHint" hidden>Translations, explanations and word lookups need an AI: Claude, Gemini (add an API key) or a local AI (Ollama). None is available here.</p>
+  <div id="sEx" class="panel" hidden></div>
+  <div id="edit" class="panel" hidden>
+   <h3>Edit line</h3>
+   <div class="ef">
+    <label>Text<textarea id="eText" style="min-height:80px"></textarea></label>
+    <label>Translation<input id="eTr"></label>
+    <div class="two" id="eTimes">
+     <label>Starts (seconds)<span class="row2"><input id="eStart" type="number" step="0.01" min="0"><button id="eNowS">Now</button></span></label>
+     <label>Ends (seconds)<span class="row2"><input id="eEnd" type="number" step="0.01" min="0"><button id="eNowE">Now</button></span></label>
+    </div>
+    <div class="btns"><button id="eSave" class="pri">Save line</button><button id="eCancel">Cancel</button><button id="eDelLine">Delete line</button><button id="eResync">Re-sync lesson by tapping</button></div>
+   </div>
+  </div>
+  <div id="word" class="panel" hidden></div>
+  <div class="panel">
+   <h3>Shadow it</h3>
+   <p class="hint" style="margin:0" id="shHint">Play the line, then say it back. Echo scores the words it heard.</p>
+   <div class="btns"><button id="bMic" class="pri"><svg class="i" viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg><span id="micTx">Start speaking</span></button></div>
+   <div id="shLive" class="hint"></div>
+   <div id="shOut"></div>
+  </div>
+  <div class="panel">
+   <h3>Write what you hear</h3>
+   <div class="row2"><input id="dIn" placeholder="Type the line you heard" aria-label="Type the line you heard" autocomplete="off"><button id="bChk">Check</button></div>
+   <div id="dOut"></div>
+  </div>
+ </section>
+</main>
+
+<footer>
+ <div id="syncBar" hidden><span>Tap <b>Mark</b> or press Space as each line starts. Next: <b id="syncNext"></b></span><button id="bMark" style="background:#fff;color:#2440e6">Mark</button><button id="bSyncDone">Finish</button></div>
+ <div id="tl" aria-label="Lesson timeline"><div id="segs"></div><div id="head" hidden></div></div>
+ <div class="ctl">
+  <div class="grp">
+   <button id="bPrev" aria-label="Previous line" title="Previous line (←)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+   <button id="bRe" aria-label="Replay line" title="Replay line (↑)"><svg class="i" viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
+   <button id="play" aria-label="Play" title="Play / pause (Space)"><svg class="i" viewBox="0 0 24 24"><path id="playIc" d="M8 5v14l11-7z"/></svg></button>
+   <button id="bNext" aria-label="Next line" title="Next line (→)"><svg class="i" viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+   <button id="bStudy" class="mob" aria-label="Open the study panel">Study</button>
+  </div>
+  <div class="grp">
+   <button id="tLoop" aria-pressed="false" title="Repeat the current line (L)">Loop line</button>
+   <button id="tAuto" aria-pressed="false" title="Pause after each line so you can repeat it (A)">Auto-pause</button>
+   <button id="tHide" aria-pressed="false" title="Blur the transcript for blind listening (H)">Hide text</button>
+   <button id="tTr" aria-pressed="true" title="Show translations under lines (T)">Translation</button>
+   <select id="rate" aria-label="Speed"><option value="0.6">0.6×</option><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1">1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option></select>
+  </div>
+  <span id="time"></span>
+ </div>
+</footer>
+
+<div class="modal" id="mImport" role="dialog" aria-modal="true" aria-labelledby="impH">
+ <div class="card">
+  <h2 id="impH">New lesson</h2>
+  <p class="hint" style="margin:0">Add audio or video with its subtitles (.srt or .vtt), or with plain text you sync by tapping. Text alone is read aloud line by line.</p>
+  <div id="fLinkRow" hidden>
+   <label>YouTube or web link<input id="fLink" type="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…"></label>
+   <fieldset id="fDl" class="panel" style="padding:10px 12px;margin:8px 0 0;border:0">
+    <legend class="hint" style="padding:0">Play it from</legend>
+    <label class="radio"><input type="radio" name="dl" value="" checked> Stream from YouTube (nothing is downloaded)</label>
+    <label class="radio"><input type="radio" name="dl" value="audio"> Download audio only (small, works offline)</label>
+    <label class="radio"><input type="radio" name="dl" value="video"> Download video with audio (up to 1080p, larger)</label>
+    <span class="hint">Links that aren’t YouTube are always downloaded: streaming turns into audio only.</span>
+   </fieldset>
+   <p class="hint" style="margin:6px 0 0">Echo uses the video’s captions when it has them; otherwise it transcribes the audio (Gemini reads YouTube videos without downloading them). Downloading from YouTube (for offline use or to transcribe) isn’t allowed by YouTube’s Terms of Service — keep it to your own study.</p>
+  </div>
+  <div class="two">
+   <label>Title<input id="fTitle" placeholder="Podcast episode 12"></label>
+   <label>Language<select id="fLang"></select></label>
+  </div>
+  <label>Audio or video file (optional)<input id="fMedia" type="file" accept="audio/*,video/*"></label>
+  <label>Subtitle file (optional)<input id="fSubs" type="file" accept=".srt,.vtt,.txt,text/plain,text/vtt"></label>
+  <label>Or paste the transcript or subtitles<textarea id="fText" placeholder="One sentence per line works best. &quot;Name: line&quot; marks a speaker."></textarea></label>
+  <label class="radio"><input type="checkbox" id="fJoin" checked> Join subtitle fragments into whole sentences</label>
+  <label id="fEngRow" hidden>Transcribe with<select id="fEng"><option value="local">This computer (Parakeet / Whisper)</option><option value="gemini">Gemini (Google’s servers)</option></select></label>
+  <div id="fTiming" class="panel" style="padding:12px">
+   <span class="hint">If the media has no subtitle file:</span>
+   <label class="radio" id="fWhRow" hidden><input type="radio" name="tm" id="fWh"> Transcribe the audio (no transcript needed)</label>
+   <label class="radio"><input type="radio" name="tm" id="fTap" checked> Sync pasted text by tapping as each line starts</label>
+   <label class="radio"><input type="radio" name="tm" id="fEven"> Spread lines evenly (fix later with Edit line)</label>
+  </div>
+  <p id="fMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
+  <div class="btns"><button id="fCreate" class="pri">Create lesson</button><button id="fCancel">Cancel</button></div>
+ </div>
+</div>
+
+<div class="modal" id="mDeepl" role="dialog" aria-modal="true" aria-labelledby="dkH">
+ <div class="card">
+  <h2 id="dkH">DeepL for translations</h2>
+  <p class="hint" style="margin:0">Paste your DeepL API key. You’ll find it in your DeepL account under API Keys. Echo checks it with DeepL, then keeps it on this computer only, in the file <code>deepl.key</code> next to <code>server.js</code>. Translate and Translate all lines then use DeepL. Explain and word lookups keep using the AI.</p>
+  <label>DeepL API key<input id="dkKey" type="password" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx"></label>
+  <p id="dkMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
+  <div class="btns"><button id="dkSave" class="pri">Check and save</button><button id="dkRemove" hidden>Remove key</button><button id="dkCancel">Cancel</button></div>
+ </div>
+</div>
+
+<div class="modal" id="mGemini" role="dialog" aria-modal="true" aria-labelledby="gkH">
+ <div class="card">
+  <h2 id="gkH">Gemini</h2>
+  <p class="hint" style="margin:0">Paste a Gemini API key from Google AI Studio (aistudio.google.com, under Get API key). Echo checks it with Google, then keeps it on the Echo server only, in <code>data/gemini.key</code>. Gemini then transcribes audio and YouTube videos, and answers explanations, word lookups and translations (DeepL still translates when it’s set up).</p>
+  <label>Gemini API key<input id="gkKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
+  <p id="gkMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
+  <div class="btns"><button id="gkSave" class="pri">Check and save</button><button id="gkRemove" hidden>Remove key</button><button id="gkCancel">Cancel</button></div>
+ </div>
+</div>
+
+<div class="modal" id="mWords" role="dialog" aria-modal="true" aria-labelledby="wH">
+ <div class="card">
+  <div class="wh"><h2 id="wH">Saved words</h2><button id="wClose">Close</button></div>
+  <div class="row2"><input id="wq" placeholder="Search words and meanings" aria-label="Search saved words"><button id="wCopy">Copy all</button></div>
+  <ul id="wlist"></ul>
+ </div>
+</div>
+
+<div class="modal" id="mConf" role="dialog" aria-modal="true" aria-labelledby="cText">
+ <div class="card" style="max-width:420px">
+  <h3 id="cText"></h3>
+  <div class="btns"><button id="cYes" class="pri">Delete</button><button id="cNo">Cancel</button></div>
+ </div>
+</div>
+
+<div id="toast" hidden role="status"></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LANGS=[['es','Spanish'],['fr','French'],['de','German'],['it','Italian'],['pt-BR','Portuguese'],['ja','Japanese'],['ko','Korean'],['zh','Chinese'],['en','English'],['ru','Russian'],['nl','Dutch'],['pl','Polish'],['tr','Turkish'],['ar','Arabic'],['hi','Hindi'],['sv','Swedish'],['uk','Ukrainian'],['vi','Vietnamese'],['id','Indonesian'],['th','Thai']];
+const langName=c=>{if(c==='auto')return'language not detected yet';const f=LANGS.find(l=>l[0]===c);if(f)return f[1];try{return new Intl.DisplayNames(['en'],{type:'language'}).of(c)||c}catch(e){return c}};
+// a detected code like "pt" or "de" -> the code Echo's language list uses ("pt-BR", "de")
+const normLang=c=>{c=String(c||'').toLowerCase();if(!c||c==='auto')return'';const b=c.split(/[-_]/)[0];return(LANGS.find(l=>l[0].toLowerCase()===c)||LANGS.find(l=>l[0].split('-')[0]===b)||[b])[0]};
+const NATIVE=['English','Spanish','French','German','Italian','Portuguese','Russian','Ukrainian','Japanese','Korean','Chinese','Polish','Turkish','Arabic','Hindi','Vietnamese','Indonesian','Dutch'];
+const DEMO={id:'demo-mercado',title:'Sample · En el mercado',lang:'es',kind:'speech',pos:0,cues:[
+ {who:'Lucía',text:'Buenos días. ¿A cuánto están los tomates hoy?',tr:'Good morning. How much are the tomatoes today?'},
+ {who:'Tendero',text:'A dos euros el kilo. Son de la huerta de mi hermano.',tr:'Two euros a kilo. They’re from my brother’s garden.'},
+ {who:'Lucía',text:'Qué bien huelen. Póngame un kilo, por favor.',tr:'They smell so good. Give me a kilo, please.'},
+ {who:'Tendero',text:'¿Algo más? Las fresas acaban de llegar esta mañana.',tr:'Anything else? The strawberries just arrived this morning.'},
+ {who:'Lucía',text:'¿Están dulces? La semana pasada compré unas un poco ácidas.',tr:'Are they sweet? Last week I bought some that were a bit sour.'},
+ {who:'Tendero',text:'Pruebe una, sin compromiso.',tr:'Try one, no obligation.'},
+ {who:'Lucía',text:'¡Mmm, riquísima! Entonces me llevo una caja.',tr:'Mmm, delicious! Then I’ll take a box.'},
+ {who:'Tendero',text:'Muy bien. Son cinco euros con cincuenta en total.',tr:'Very good. That’s five euros fifty in total.'},
+ {who:'Lucía',text:'Aquí tiene. ¿Abren también los domingos?',tr:'Here you are. Are you open on Sundays too?'},
+ {who:'Tendero',text:'No, solo de lunes a sábado, de ocho a dos.',tr:'No, only Monday to Saturday, from eight to two.'},
+ {who:'Lucía',text:'Perfecto. Hasta el sábado, entonces.',tr:'Perfect. See you Saturday, then.'},
+ {who:'Tendero',text:'Hasta luego, que tenga un buen día.',tr:'Bye, have a nice day.'}]};
+
+const K='echo.v1';
+let S=null;
+try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S||!Array.isArray(S.lessons))S={lessons:[],cur:null,vocab:[],set:{}};
+if(!Array.isArray(S.vocab))S.vocab=[];
+if(!S.demoGone&&!S.lessons.some(l=>l.id===DEMO.id))S.lessons.unshift(structuredClone(DEMO));
+S.set=Object.assign({rate:1,loop:false,auto:false,hide:false,showTr:true,native:'English'},S.set||{});
+if(!S.lessons.some(l=>l.id===S.cur))S.cur=S.lessons[0]?.id||null;
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const L=()=>S.lessons.find(l=>l.id===S.cur);
+
+// media storage
+const memBlobs={};
+const idb=()=>new Promise((res,rej)=>{try{const r=indexedDB.open('echo-media',1);r.onupgradeneeded=()=>r.result.createObjectStore('m');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+async function putBlob(id,b){memBlobs[id]=b;const db=await idb();return new Promise((res,rej)=>{const t=db.transaction('m','readwrite');t.objectStore('m').put(b,id);t.oncomplete=res;t.onerror=()=>rej(t.error)})}
+async function getBlob(id){if(memBlobs[id])return memBlobs[id];const db=await idb();return new Promise(res=>{const r=db.transaction('m').objectStore('m').get(id);r.onsuccess=()=>res(r.result||null);r.onerror=()=>res(null)})}
+async function delBlob(id){delete memBlobs[id];try{const db=await idb();db.transaction('m','readwrite').objectStore('m').delete(id)}catch(e){}}
+
+// toast
+let tT;
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,Math.max(3800,m.length*60))}
+
+// capabilities
+let tts=null,sample=null,dict=null;
+const cap=n=>{try{return window.claude?.use?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
+
+// player state
+const vel=$('media');
+let media=vel; // the active player: the <video> element, or the YouTube adapter below
+let idx=0,playing=false,guard=-1,tok=0,pendNext=false,blobUrl=null,sync=null;
+let API=null; // status of the local Echo server, when the page is served by it
+
+// YouTube's embedded player, wrapped to look like a media element (currentTime, paused, play(), events…)
+let ytReady=null;
+function ensureYT(){
+ if(ytReady)return ytReady;
+ ytReady=new Promise((res,rej)=>{
+  if(window.YT?.Player)return res();
+  window.onYouTubeIframeAPIReady=()=>res();
+  const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';
+  s.onerror=()=>{ytReady=null;rej(new Error('The YouTube player couldn’t load. Check your connection.'))};
+  document.head.appendChild(s);
+ });
+ return ytReady;
+}
+class YTMedia extends EventTarget{
+ constructor(){super();this.p=null;this.readyState=0;this._rate=1;this._pend=null;this.vid=null}
+ async load(id,start){
+  await ensureYT();this.readyState=0;this.vid=id;this._pend=start||0;
+  if(this.p){this.p.cueVideoById({videoId:id,startSeconds:start||0});this.readyState=1;this.dispatchEvent(new Event('loadedmetadata'));return}
+  await new Promise(res=>{this.p=new YT.Player('yt',{videoId:id,host:'https://www.youtube-nocookie.com',playerVars:{playsinline:1,rel:0,iv_load_policy:3,cc_load_policy:0,start:Math.floor(start||0)},events:{
+   onReady:()=>{this.readyState=1;res();this.dispatchEvent(new Event('loadedmetadata'))},
+   onStateChange:e=>this._st(e.data),
+   onError:e=>toast(`YouTube won’t play this video here (error ${e.data}). Some videos don’t allow embedding.`)}})});
+ }
+ _st(s){this._lt=null;if(s===1){try{this.p.setPlaybackRate(this._rate)}catch(e){}this.dispatchEvent(new Event('play'))}else if(s===2)this.dispatchEvent(new Event('pause'));else if(s===0)this.dispatchEvent(new Event('ended'))}
+ _s(){try{return this.p?.getPlayerState?.()}catch(e){return -1}}
+ get src(){return this.readyState?this.vid:''}
+ // YouTube reports its position only a few times a second: estimate the time in between while playing
+ get currentTime(){
+  if(this._pend!=null)return this._pend;
+  let t=0;try{t=this.p?.getCurrentTime?.()||0}catch(e){}
+  const now=performance.now();if(t!==this._lt){this._lt=t;this._lw=now}
+  return this._s()===1?t+Math.min(1,(now-this._lw)/1000*this._rate):t;
+ }
+ set currentTime(t){this._lt=null;const s=this._s();if(s==null||s===-1||s===5){this._pend=t;return}this._pend=null;this.p.seekTo(t,true)}
+ get duration(){try{const d=this.p?.getDuration?.();return d>0?d:NaN}catch(e){return NaN}}
+ get paused(){const s=this._s();return !(s===1||s===3)}
+ get playbackRate(){return this._rate}
+ set playbackRate(r){this._rate=r;try{this.p?.setPlaybackRate?.(r)}catch(e){}}
+ play(){if(!this.p)return Promise.reject(new Error('not ready'));this._lt=null;if(this._pend!=null){this.p.seekTo(this._pend,true);this._pend=null}this.p.playVideo();return Promise.resolve()}
+ pause(){try{this.p?.pauseVideo()}catch(e){}}
+}
+const yt=new YTMedia();
+
+const fmt=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')};
+const isCJK=lang=>/^(ja|zh|th)/.test(lang);
+function segWords(text,lang){
+ try{if(Intl.Segmenter)return [...new Intl.Segmenter(lang,{granularity:'word'}).segment(text)].map(s=>({t:s.segment,w:s.isWordLike}))}catch(e){}
+ return text.split(/(\s+|[.,!?;:¡¿"“”«»()…—–-]+)/).filter(Boolean).map(t=>({t,w:/[\p{L}\p{N}]/u.test(t)}));
+}
+function words(text,lang){
+ const saved=new Set(S.vocab.filter(v=>v.lang===lang).map(v=>v.word.toLowerCase()));
+ return segWords(text,lang).map(p=>p.w?`<span class="w${saved.has(p.t.toLowerCase())?' saved':''}" data-w="${esc(p.t)}">${esc(p.t)}</span>`:esc(p.t)).join('');
+}
+
+// rendering
+function populateSel(){
+ const sel=$('lesson');
+ sel.innerHTML=S.lessons.map(l=>`<option value="${esc(l.id)}"${l.id===S.cur?' selected':''}>${esc(l.title)} · ${esc(langName(l.lang))}</option>`).join('')||'<option value="">No lessons</option>';
+ $('bDel').disabled=!L();
+}
+function renderTx(){
+ const l=L(),tx=$('tx');
+ document.body.classList.toggle('hide',!!S.set.hide);
+ if(!l){tx.innerHTML=`<div class="empty"><h2>Start a lesson</h2><p style="margin:0">Bring an episode, a video clip or any text in the language you’re learning. Echo splits it into lines you can loop, shadow and look up word by word.</p><div class="btns"><button class="pri" id="eImp">New lesson</button>${S.demoGone?'<button id="eDemo">Restore the sample lesson</button>':''}</div></div>`;return}
+ if(!l.cues.length){tx.innerHTML=`<div class="empty"><h2>${l.job?'Working on the transcript':'No transcript yet'}</h2><p class="hint" style="margin:0">${l.job?'The lines appear here as soon as they’re ready. You can already play the audio.':'Use Transcribe with Whisper above to make one from the audio.'}</p></div>`;return}
+ tx.innerHTML=l.cues.map((c,i)=>`<div class="row${i===idx?' on':''}" data-i="${i}"><div class="t">${l.kind==='media'?fmt(c.start):i+1}</div><div>${c.who?`<div class="who">${esc(c.who)}</div>`:''}<div class="s" lang="${esc(l.lang)}">${words(c.text,l.lang)}</div>${S.set.showTr&&c.tr?`<div class="tr">${esc(c.tr)}</div>`:''}</div></div>`).join('');
+}
+function total(){const l=L();if(!l||!l.cues.length)return 1;return l.kind==='media'?(isFinite(media.duration)&&media.duration>0?media.duration:l.cues.at(-1).end||1):l.cues.length}
+function drawTL(){
+ const l=L(),segs=$('segs');
+ if(!l||!l.cues.length){segs.innerHTML='';$('head').hidden=true;return}
+ const T=total(),m=l.kind==='media';
+ segs.innerHTML=l.cues.map((x,i)=>{const a=m?x.start/T:i/T,w=m?(x.end-x.start)/T:1/T;return `<div class="seg${i===idx?' on':''}" data-i="${i}" style="left:${(a*100).toFixed(3)}%;width:max(2px,calc(${(w*100).toFixed(3)}% - 2px))"></div>`}).join('');
+ $('head').hidden=!m;updHead();
+}
+function updHead(){const l=L();if(!l||l.kind!=='media')return;$('head').style.left=(Math.min(1,media.currentTime/total())*100)+'%';updTime()}
+function updTime(){
+ const l=L();if(!l){$('time').textContent='';return}
+ $('time').textContent=l.kind==='media'?`${fmt(media.currentTime)} / ${fmt(total())} · line ${idx+1} of ${l.cues.length}`:`Line ${idx+1} of ${l.cues.length} · read aloud`;
+}
+function follow(){
+ const tx=$('tx'),r=tx.querySelector('.row.on');if(!r)return;
+ const top=r.offsetTop-tx.clientHeight/3;
+ if(Math.abs(tx.scrollTop-top)>8)tx.scrollTo({top,behavior:reduce?'auto':'smooth'});
+}
+function setIdx(i){
+ const l=L();if(!l)return;
+ const ch=i!==idx;idx=i;
+ $('tx').querySelectorAll('.row').forEach((r,j)=>{r.classList.toggle('on',j===i);if(j!==i)r.classList.remove('peek')});
+ $('segs').querySelectorAll('.seg').forEach((s,j)=>s.classList.toggle('on',j===i));
+ if(ch){l.pos=i;save();renderStudy();follow()}
+ updTime();
+}
+function syncToggles(){
+ const m={tLoop:'loop',tAuto:'auto',tHide:'hide',tTr:'showTr'};
+ for(const id in m)$(id).setAttribute('aria-pressed',String(!!S.set[m[id]]));
+ $('rate').value=String(S.set.rate);
+ $('wc').textContent=S.vocab.length;
+}
+function setPlayIcon(){$('playIc').setAttribute('d',playing?'M6 5h4v14H6zM14 5h4v14h-4z':'M8 5v14l11-7z');$('play').setAttribute('aria-label',playing?'Pause':'Play')}
+
+// study panel
+function renderStudy(){
+ const l=L(),c=l?.cues[idx];
+ $('study').style.visibility=c?'visible':'hidden';
+ if(!c)return;
+ $('sPos').textContent=`Line ${idx+1} of ${l.cues.length}${c.who?' · '+c.who:''} · ${langName(l.lang)}`;
+ $('sLine').innerHTML=words(c.text,l.lang);$('sLine').lang=l.lang;
+ $('sTr').textContent=c.tr||'';
+ $('bEx').hidden=!sample;$('bTr').hidden=$('bAll').hidden=!(sample||deeplOn());
+ $('bTr').textContent=c.tr?'Translate again':'Translate';trButton();
+ $('aiHint').hidden=!!sample;
+ const ex=$('sEx');ex.hidden=!c.ex;ex.textContent=c.ex||'';
+ $('edit').hidden=true;
+ $('shOut').innerHTML='';$('shLive').textContent='';
+ $('dIn').value='';$('dOut').innerHTML='';
+ $('bMic').hidden=!dict;
+ $('shHint').textContent=dict?'Play the line, then say it back. Echo scores the words it heard.':'Speech scoring works in Chrome or the Claude desktop app. Say the line aloud after it plays, or use the writing drill below.';
+}
+function openEdit(){
+ const l=L(),c=l?.cues[idx];if(!c)return;
+ $('edit').hidden=false;$('eText').value=c.text;$('eTr').value=c.tr||'';
+ const m=l.kind==='media';$('eTimes').hidden=!m;$('eResync').hidden=!m;
+ if(m){$('eStart').value=c.start.toFixed(2);$('eEnd').value=c.end.toFixed(2)}
+ $('eText').focus();
+}
+
+// playback
+function stopSpeech(){tok++;try{tts?.stop()}catch(e){}try{window.speechSynthesis?.cancel()}catch(e){}if(L()?.kind!=='media'){playing=false;setPlayIcon()}}
+function stopAll(){stopSpeech();if(!media.paused)media.pause()}
+const VOICES=['airy','rounded','buttery','glassy'];
+function voiceFor(w){if(!w)return undefined;const n=[...new Set(L().cues.map(c=>c.who).filter(Boolean))];return VOICES[n.indexOf(w)%4]}
+async function say(text,who){
+ const l=L(),rate=Math.max(.7,Math.min(1.5,S.set.rate));
+ if(tts){
+  const o={language:l.lang,rate};const v=voiceFor(who);if(v)o.voice=v;
+  try{return await tts.speak(text,o)}
+  catch(e){if(!/not_granted|unavailable|unsupported/.test(e?.code||''))throw e;tts=null}
+ }
+ if(!(window.speechSynthesis&&window.SpeechSynthesisUtterance))throw {code:'no_voice'};
+ // The browser's own voices: it only speaks a language it has a voice for, and otherwise "ends" at once in silence.
+ if(!speechSynthesis.getVoices().length)await new Promise(r=>{speechSynthesis.addEventListener('voiceschanged',r,{once:true});setTimeout(r,1500)});
+ const vs=speechSynthesis.getVoices(),lc=l.lang.toLowerCase(),base=lc.split('-')[0];
+ const voice=vs.find(v=>v.lang.toLowerCase().replace('_','-')===lc)||vs.find(v=>v.lang.toLowerCase().split(/[-_]/)[0]===base);
+ if(!voice)throw {code:'no_voice_lang'};
+ return new Promise((res,rej)=>{
+  let started=false;const u=new SpeechSynthesisUtterance(text);
+  u.voice=voice;u.lang=voice.lang;u.rate=S.set.rate;
+  u.onstart=()=>started=true;
+  u.onend=()=>started?res():rej({code:'silent'});
+  u.onerror=e=>rej({code:e.error||'error'});
+  speechSynthesis.cancel();speechSynthesis.speak(u);
+ });
+}
+async function speakFrom(i){
+ const l=L(),my=++tok;pendNext=false;setIdx(i);playing=true;setPlayIcon();
+ try{await say(l.cues[i].text,l.cues[i].who)}
+ catch(e){if(my===tok){playing=false;setPlayIcon();const c=e?.code||'';if(!/stop|interrupt|cancel/.test(c))toast(c==='no_voice_lang'?`This device has no ${langName(l.lang)} voice to read the lesson aloud. Add the lesson’s audio, or install a ${langName(l.lang)} voice (on Windows: Settings › Time & language › Speech).`:c==='silent'?'The browser didn’t produce any sound for this line. Add the lesson’s audio, or try another browser.':c==='no_voice'?'No voice is available in this browser.':c==='busy'?'Stop speaking first, then play.':'Couldn’t play the line'+(c?' ('+c+')':'')+'.')}return}
+ if(my!==tok)return;
+ if(S.set.loop){await wait(700);if(my===tok)speakFrom(i);return}
+ if(S.set.auto){pendNext=true;playing=false;setPlayIcon();return}
+ if(i<l.cues.length-1){await wait(300);if(my===tok)speakFrom(i+1)}else{playing=false;setPlayIcon()}
+}
+function go(i,autoplay){
+ const l=L();if(!l||!l.cues.length||sync)return;
+ i=Math.max(0,Math.min(l.cues.length-1,i));pendNext=false;
+ if(l.kind==='media'){guard=-1;lastT=null;setIdx(i);if(media.src){media.currentTime=l.cues[i].start+0.001;if(autoplay&&media.paused)media.play().catch(()=>toast('Playback was blocked. Press play.'))}updHead()}
+ else{if(playing||autoplay)speakFrom(i);else setIdx(i)}
+}
+function togglePlay(){
+ const l=L();if(!l||sync)return;
+ if(l.kind==='media'){if(!media.src)return toast('Choose this lesson’s media file first.');if(media.paused){media.play().catch(()=>toast('Playback was blocked. Press play again.'))}else media.pause()}
+ else{if(playing)stopSpeech();else speakFrom(pendNext&&idx<l.cues.length-1?idx+1:idx)}
+}
+function tick(){
+ const l=L();if(!playing||!l||l.kind!=='media')return;
+ if(!sync){
+  const t=media.currentTime,c=l.cues,cc=c[idx];
+  // reached the end of the line, or jumped past it since the last frame
+  const crossed=cc&&t>=cc.end-0.05&&(t<cc.end+0.6||(lastT!=null&&lastT<cc.end-0.05&&lastT>=cc.start-0.5));
+  lastT=t;
+  if(crossed&&guard!==idx){
+   if(S.set.loop){media.currentTime=cc.start+0.001;lastT=null}
+   else if(S.set.auto){guard=idx;media.pause();if(t>cc.end+0.15)media.currentTime=cc.end;updHead();return}
+  }
+  if(!S.set.loop){const j=c.findIndex(x=>t>=x.start&&t<x.end);if(j>=0&&j!==idx)setIdx(j)}
+ }
+ updHead();requestAnimationFrame(tick);
+}
+let lastT=null;
+function bindEv(t){
+ t.addEventListener('play',()=>{if(t!==media)return;lastT=null;playing=true;setPlayIcon();requestAnimationFrame(tick)});
+ t.addEventListener('pause',()=>{if(t!==media)return;playing=false;setPlayIcon();updHead()});
+ t.addEventListener('ended',()=>{if(t!==media)return;playing=false;setPlayIcon();if(sync)finishSync()});
+ t.addEventListener('seeked',()=>{if(t===media)updHead()});
+}
+bindEv(vel);bindEv(yt);
+
+async function openLesson(){
+ stopAll();sync=null;$('syncBar').hidden=true;
+ const l=L();idx=l?Math.min(l.pos||0,Math.max(0,l.cues.length-1)):0;
+ vel.removeAttribute('src');vel.load();if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=null;
+ yt.pause();media=vel;
+ // a downloaded YouTube lesson plays its own file; otherwise YouTube streams it
+ const isYT=!!(l&&l.kind==='media'&&l.videoId&&!l.mediaUrl);
+ $('stage').classList.toggle('vid',!!(l&&l.kind==='media'&&l.video&&!isYT));$('ytBox').hidden=!isYT;$('reattach').hidden=true;
+ populateSel();renderTx();drawTL();renderStudy();syncToggles();updTime();renderLbar();
+ requestAnimationFrame(follow);
+ autoTranslate(l);
+ if(isYT){
+  media=yt;
+  try{await yt.load(l.videoId,l.cues[idx]?.start||0)}catch(e){toast(e.message)}
+  if(l!==L())return;
+  yt.playbackRate=S.set.rate;drawTL();
+ }else if(l?.kind==='media'&&l.mediaUrl){
+  vel.src=l.mediaUrl;vel.playbackRate=S.set.rate;
+  vel.addEventListener('loadedmetadata',()=>{if(l.cues[idx])vel.currentTime=l.cues[idx].start+0.001;drawTL()},{once:true});
+  vel.addEventListener('error',()=>{if(l===L())toast(!navigator.onLine&&!onDevice(l)?'This lesson’s audio isn’t on this device yet, and you’re offline.':'This lesson’s audio isn’t on the Echo server any more.')},{once:true});
+  setTimeout(keepOffline,0);
+ }else if(l?.kind==='media'){
+  let b=null;try{b=await getBlob(l.id)}catch(e){}
+  if(l!==L())return;
+  if(b)attach(b,l);else{$('raMsg').textContent=`This lesson’s media file isn’t on this device: ${l.mediaName||'media file'}`;$('bRa').textContent='Choose file';$('reattach').hidden=false}
+ }else if(l&&l.cues.some(c=>typeof c.start==='number')){
+  $('raMsg').textContent='These subtitles have timings. Add the episode’s audio or video to hear the real recording instead of a read-aloud voice.';$('bRa').textContent='Add audio or video';$('reattach').hidden=false;
+ }
+}
+function attach(b,l){
+ if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=URL.createObjectURL(b);vel.src=blobUrl;vel.playbackRate=S.set.rate;
+ vel.addEventListener('loadedmetadata',()=>{if(l.cues[idx])vel.currentTime=l.cues[idx].start+0.001;drawTL()},{once:true});
+}
+
+// ---- phones: the study panel is a sheet ----
+const phone=()=>matchMedia('(max-width:860px)').matches;
+function openSheet(){if(phone())document.body.classList.add('sheet')}
+function closeSheet(){document.body.classList.remove('sheet')}
+$('bStudy').onclick=()=>document.body.classList.contains('sheet')?closeSheet():openSheet();
+$('bStudyX').onclick=closeSheet;
+
+// ---- lessons on this device (with the Echo server) ----
+// Each lesson's audio or video is copied into the "echo-media" cache; the service worker (sw.js) plays it
+// from there, so a lesson that's on the device works offline. Transcripts and translations are in localStorage.
+const MC='echo-media';
+const devOK=()=>!!(API&&!API.stale&&window.caches&&window.isSecureContext);
+const onDevice=l=>!!(l?.mediaUrl&&l.off?.url===l.mediaUrl);
+let saving=null;
+const mb=n=>n>=1e9?(n/1e9).toFixed(1)+' GB':Math.max(1,Math.round(n/1e6))+' MB';
+async function mediaCache(){return caches.open(MC)}
+async function storeMedia(url,blob){
+ const c=await mediaCache();
+ await c.put(url,new Response(blob,{headers:{'Content-Type':blob.type||'application/octet-stream','Content-Length':String(blob.size)}}));
+ navigator.storage?.persist?.().catch(()=>{});
+}
+async function dropMedia(url){
+ if(!url||!window.caches||S.lessons.some(x=>x.mediaUrl===url))return;
+ try{await (await mediaCache()).delete(url)}catch(e){}
+}
+// one lesson at a time, while online: streamed straight into the cache, so a big video never sits in memory
+async function keepOffline(){
+ if(saving||!devOK()||!navigator.onLine)return;
+ const l=S.lessons.find(x=>x.mediaUrl&&!onDevice(x)&&x.offFail!==x.mediaUrl&&!(x.job&&!['done','error'].includes(x.job.state)));
+ if(!l)return;
+ const url=l.mediaUrl;saving={id:l.id,got:0,total:0};
+ let last=0;const tick=()=>{if(Date.now()-last>400&&l===L()){last=Date.now();renderLbar()}};
+ try{
+  const c=await mediaCache();let hit=await c.match(url);
+  if(!hit){
+   const r=await fetch(url,{cache:'no-store'});
+   if(!r.ok)throw new Error(r.status===404?'The file is no longer on the Echo server.':`The Echo server answered ${r.status}.`);
+   saving.total=+r.headers.get('Content-Length')||0;
+   const count=new TransformStream({transform(ch,ctl){saving.got+=ch.byteLength;tick();ctl.enqueue(ch)}});
+   await c.put(url,new Response(r.body.pipeThrough(count),{headers:{'Content-Type':r.headers.get('Content-Type')||'application/octet-stream',...(saving.total?{'Content-Length':String(saving.total)}:{})}}));
+   navigator.storage?.persist?.().catch(()=>{});
+   hit=await c.match(url);
+  }
+  if(l.mediaUrl===url){l.off={url,size:+hit?.headers.get('Content-Length')||saving.got||0};delete l.offFail;save()}
+ }catch(e){
+  // a dropped connection: try again later; anything else (storage full, file gone): say so once
+  if(navigator.onLine&&!(e instanceof TypeError)){l.offFail=url;l.offErr=/quota/i.test(e.name+e.message)?'There’s not enough storage on this device.':e.message;save()}
+ }
+ saving=null;if(l===L())renderLbar();
+ setTimeout(keepOffline,500);
+}
+// forget lessons whose saved media the browser cleared
+async function checkDevice(){
+ if(!devOK())return;
+ const c=await mediaCache();let ch=false;
+ for(const l of S.lessons)if(l.off&&!(await c.match(l.off.url))){delete l.off;ch=true}
+ if(ch){save();renderLbar()}
+}
+function devLine(l){
+ if(!API||!l?.mediaUrl&&!l?.videoId)return '';
+ if(!l.mediaUrl)return 'Streams from YouTube: needs the internet'+(API.ytdlp?'. Download audio to use it offline.':'');
+ if(onDevice(l))return `<span class="dev">✓ On this device (${mb(l.off.size)}), plays offline</span>`;
+ if(saving?.id===l.id)return `Saving to this device… ${saving.total?Math.round(100*saving.got/saving.total)+'%':mb(saving.got)}`;
+ if(l.offFail===l.mediaUrl)return `<span style="color:var(--bad)">Couldn’t keep it on this device: ${esc(l.offErr||'')}</span> <button class="linkish" data-a="dev-retry">Try again</button>`;
+ if(!devOK())return '';
+ return navigator.onLine?'Waiting to save to this device…':'Not on this device yet: needs the internet';
+}
+
+// ---- offline: the page keeps the server's last status and says when something needs the internet ----
+const offMsg=()=>navigator.onLine?'Can’t reach the Echo server.':'You’re offline. This needs the internet.';
+const isNetErr=e=>!!e?.net||e instanceof TypeError||!navigator.onLine;
+
+// ---- local Echo server: link import, uploads and Whisper jobs ----
+async function api(p,opt){
+ let r;try{r=await fetch(p,opt)}catch(e){throw Object.assign(new Error(offMsg()),{net:true})}
+ let j=null;try{j=await r.json()}catch(e){}
+ if(!r.ok)throw new Error(j?.error||`The Echo server answered ${r.status}.`);
+ return j;
+}
+const postJSON=(p,o)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});
+// the chosen file also goes straight into this device's cache, so it isn't downloaded back
+async function upload(f){
+ const u=await api('/api/upload?name='+encodeURIComponent(f.name),{method:'POST',body:f});
+ if(devOK())try{await storeMedia(u.mediaUrl,f)}catch(e){}
+ return u;
+}
+function renderLbar(){
+ const l=L(),b=$('lbar');
+ if(API?.stale){b.hidden=false;b.innerHTML='<div class="grow"><b style="color:var(--bad)">The Echo server is out of date.</b><br><span class="hint">It was started before Echo was last updated, so downloads, fast transcription and the local AI won’t work. In its window press Ctrl+C, run <code>npm start</code> again, then reload this page.</span></div>';return}
+ if(!API||!l||l.kind!=='media'||!(l.videoId||l.mediaId||l.url)){b.hidden=true;return}
+ const j=l.job;let h;
+ if(j&&!['done','error'].includes(j.state)){
+  const live=j.state==='transcribing'&&j.live&&l.cues.length?` · ${l.cues.length} lines so far, you can start listening`:'';
+  h=`<div class="grow"><b>${esc(j.label||'Working')}…</b> ${j.progress?esc(j.progress)+'%':''}${esc(live)}<div class="bar"><i style="width:${Math.max(2,+j.progress||0)}%"></i></div>${j.state==='transcribing'?'<div class="hint" style="margin-top:6px">Lines appear as they’re ready.</div>':''}</div><button data-a="cancel">Cancel</button>`;
+ }else{
+  const capt={manual:'captions from the uploader',auto:'YouTube’s automatic captions (may contain mistakes)',whisper:'transcribed with Whisper',parakeet:'transcribed with Parakeet',gemini:'transcribed with Gemini',file:'your subtitles'}[l.capt]||(l.cues.length?'':'no transcript yet');
+  const src=l.videoId?(l.mediaUrl?(l.video?'YouTube · video downloaded':'YouTube · audio downloaded'):'YouTube · streaming'):l.url?'Web':'Your file';
+  const dv=devLine(l),off=API.offline;
+  h=`<div class="grow">${j?.state==='error'?`<b style="color:var(--bad)">${esc(j.error)}</b><br>`:''}${l.note?`<span class="hint">${esc(l.note)}</span><br>`:''}<span class="hint">${esc(src)}${capt?' · '+esc(capt):''}</span>${dv?`<br><span class="hint">${dv}</span>`:''}</div>`;
+  if(!off)h+=(l.videoId&&API.ytdlp&&!l.mediaUrl?`<button data-a="dl-audio">Download audio</button>`:'')
+   +(l.videoId&&API.ytdlp&&!l.video?`<button data-a="dl-video">Download video</button>`:'')
+   +(l.videoId&&l.mediaUrl?`<button data-a="stream">Stream instead</button>`:'')
+   +(canTx()?`<button data-a="whisper">${l.cues.length?'Re-transcribe':'Transcribe'}</button>`:'');
+  if(!off)h+=(/^https?:\/\//.test(l.url||'')?`<a class="btnlink" href="${esc(l.url)}" target="_blank" rel="noopener">Open original</a>`:'');
+ }
+ b.innerHTML=h;b.hidden=false;
+}
+const canTx=()=>!!(API&&(API.whisper||API.parakeet||API.gemini));
+// where to transcribe when the server has both: the choice in the New lesson dialog
+const txEngine=()=>API?.local&&API?.gemini?(S.set.engine||'local'):undefined;
+async function startJob(l,o){
+ try{
+  const j=await postJSON('/api/jobs',{...o,lang:l.lang||'auto',engine:o.transcribe?txEngine():undefined,duration:l.duration||undefined});
+  // a lesson with no transcript shows the lines live as they're transcribed
+  l.job={id:j.id,state:j.state,progress:0,label:j.label,live:!!o.transcribe&&!l.cues.length,raw:[]};
+ }catch(e){l.job={state:'error',error:e.message}}
+ save();if(l===L())renderLbar();poll();
+}
+// the source that matches what's on disk: YouTube by id (the server finds its download), else the file or link
+const jobSrc=l=>l.videoId?{videoId:l.videoId}:l.mediaId?{mediaId:l.mediaId}:{url:l.url};
+let pollT=null;
+function poll(){
+ clearTimeout(pollT);
+ const act=S.lessons.filter(l=>l.job?.id&&!['done','error'].includes(l.job.state));
+ if(!act.length||!API)return;
+ pollT=setTimeout(async()=>{
+  for(const l of act){
+   try{
+    const raw=l.job.raw||(l.job.raw=[]);
+    const j=await api(`/api/jobs/${l.job.id}${l.job.live?'?from='+raw.length:''}`);
+    Object.assign(l.job,{state:j.state,progress:j.progress,label:j.label,error:j.error});
+    if(j.partial?.length&&l.job.live&&j.state!=='done'){
+     raw.push(...j.partial);
+     const n=l.cues.length;l.cues=joinCues(raw);
+     if(l===L()){renderTx();drawTL();if(!n){idx=0;renderStudy()}}
+    }
+    if(j.state==='done')applyJob(l,j.result);
+   }catch(e){if(isNetErr(e))break;l.job.state='error';l.job.error=e.message} // offline: the job keeps running on the server; ask again later
+  }
+  save();if(act.includes(L()))renderLbar();poll();
+ },navigator.onLine&&!API.offline?1500:10000);
+}
+function applyJob(l,r){
+ const cur=l===L(),newMedia=!!(r?.mediaUrl&&l.mediaUrl!==r.mediaUrl),wasLive=!!l.job?.live;
+ if(newMedia){const old=l.mediaUrl;l.mediaUrl=r.mediaUrl;l.mediaId=r.mediaId;l.video=!!r.video;dropMedia(old)}
+ setTimeout(keepOffline,0);
+ if(r?.lang&&(!l.lang||l.lang==='auto'))l.lang=normLang(r.lang);
+ if(r?.cues){l.cues=joinCues(r.cues);l.capt=r.engine||'whisper';if(!wasLive)l.pos=0;delete l.note}
+ delete l.job;save();
+ populateSel();
+ if(cur&&newMedia)openLesson();
+ else if(cur&&r?.cues){if(!wasLive)idx=0;idx=Math.min(idx,l.cues.length-1);renderTx();drawTL();renderStudy();renderLbar()}
+ else if(cur)renderLbar();
+ if(r?.cues){toast(`“${l.title}” is transcribed: ${l.cues.length} lines.`);autoTranslate(l)}
+ else if(newMedia)toast(`“${l.title}”: ${l.video?'video':'audio'} downloaded.`);
+}
+$('lbar').addEventListener('click',e=>{
+ const a=e.target.closest('button')?.dataset.a,l=L();if(!a||!l)return;
+ if(a==='cancel'&&l.job?.id){api('/api/jobs/'+l.job.id,{method:'DELETE'}).catch(()=>{});l.job.state='error';l.job.error='Cancelled.';save();renderLbar()}
+ if(a==='whisper'){
+  const go1=()=>startJob(l,{...jobSrc(l),transcribe:true,fresh:!!l.cues.length});
+  if(l.cues.length)confirmBox('Replace this transcript with a new one? Translations and line edits go too.',go1,'Transcribe');else go1();
+ }
+ if(a==='dl-audio'||a==='dl-video')startJob(l,{videoId:l.videoId,download:a.slice(3)});
+ if(a==='stream'){const old=l.mediaUrl;delete l.mediaUrl;delete l.mediaId;delete l.off;l.video=false;save();dropMedia(old);openLesson()}
+ if(a==='dev-retry'){delete l.offFail;delete l.offErr;save();renderLbar();keepOffline()}
+});
+async function importLink(url){
+ const msg=m=>{$('fMsg').textContent=m;$('fMsg').hidden=false},lang=$('fLang').value,btn=$('fCreate');
+ btn.disabled=true;btn.textContent='Fetching the link…';$('fMsg').hidden=true;
+ try{
+  const info=await postJSON('/api/link',{url,lang});
+  let cues=info.captions?.cues||(info.captions?.subs?parseSubs(info.captions.subs):[]);
+  const punct=cues.filter(c=>/[.!?…。！？]/.test(c.text)).length>cues.length*0.15;
+  if(cues.length&&$('fJoin').checked&&(info.captions.kind==='manual'||punct))cues=joinCues(cues);
+  const dl=document.querySelector('input[name=dl]:checked')?.value||'';
+  const L1=lang==='auto'?(normLang(info.lang)||'auto'):lang;
+  const l={id:'l'+Date.now().toString(36),title:$('fTitle').value.trim()||info.title,lang:L1,kind:'media',cues,pos:0,url:info.url,videoId:info.videoId,video:false,capt:cues.length?info.captions.kind:null,note:info.note||null,duration:info.duration||undefined};
+  S.lessons.push(l);S.cur=l.id;S.set.lang=lang;save();
+  $('mImport').classList.remove('open');for(const id of['fLink','fTitle','fText','fMedia','fSubs'])$(id).value='';
+  await openLesson();
+  const tx=!cues.length&&canTx();
+  if(!info.videoId)startJob(l,{url:info.url,download:dl||'audio',transcribe:tx});
+  else if(dl||tx)startJob(l,{videoId:info.videoId,download:dl||null,transcribe:tx});
+  if(!cues.length&&!tx)toast('This video has no captions in that language, and transcription isn’t set up.');
+ }catch(e){msg(e.message)}
+ finally{btn.disabled=false;btn.textContent='Create lesson'}
+}
+
+// parsing
+function ts(s){s=s.trim().split(/\s/)[0].replace(',','.');const p=s.split(':').map(Number);return p.length===3?p[0]*3600+p[1]*60+p[2]:p.length===2?p[0]*60+p[1]:+p[0]||0}
+function parseSubs(t){
+ const out=[];
+ for(const b of t.replace(/\r/g,'').split(/\n\s*\n/)){
+  const ls=b.split('\n').map(x=>x.trim()).filter(Boolean),k=ls.findIndex(x=>x.includes('-->'));if(k<0)continue;
+  const [a,c]=ls[k].split('-->');let text=ls.slice(k+1).join(' ').replace(/<[^>]+>/g,'').replace(/\{[^}]*\}/g,'').trim();if(!text)continue;
+  let who=null;const m=text.match(/^([^\s:：]{1,18})\s*[:：]\s+(.+)$/);if(m){who=m[1];text=m[2]}
+  out.push({who,text,start:ts(a),end:ts(c)});
+ }
+ return out.sort((a,b)=>a.start-b.start);
+}
+function splitText(t){
+ const out=[];
+ for(let line of t.replace(/\r/g,'').split('\n')){
+  line=line.trim();if(!line)continue;
+  let who=null;const m=line.match(/^([^\s:：\d]{1,18}(?: [^\s:：\d]{1,18})?)\s*[:：]\s+(.+)$/);if(m){who=m[1];line=m[2]}
+  const parts=line.match(/[^.!?。！？…]+(?:[.!?。！？…]+["'”»）)]*|$)\s*/g)||[line];
+  let first=true;
+  for(const p of parts){const s=p.trim();if(!s)continue;const prev=out.at(-1);if(!first&&prev&&s.length<4)prev.text+=' '+s;else out.push({who,text:s});first=false}
+ }
+ return out;
+}
+// Subtitles are often cut mid-sentence ("Vom 7." / "bis zum 9." / "Mai 2027 findet…"): join them into whole sentences.
+function joinCues(cs){
+ const out=[];let cur=null;
+ for(let k=0;k<cs.length;k++){
+  const c=cs[k],nx=cs[k+1];
+  if(!cur)cur={...c};else{cur.text+=' '+c.text;cur.end=c.end}
+  const t=cur.text.trim();
+  const ends=/[.!?…。！？]["'”»)]*$/.test(t)&&!/(^|\s)\d{1,2}\.$/.test(t)&&!/(^|\s)(z\.\s?B|d\.\s?h|u\.\s?a|bzw|usw|ca|Nr|Dr|Mr|Mrs|Ms|St|etc|vs|z\.B|e\.g|i\.e)\.$/i.test(t);
+  const gap=nx?nx.start-c.end:99;
+  const dur=cur.end-cur.start,pause=/[,;:–—]$/.test(t);
+  if(!nx||ends||gap>1.5||(nx.who&&nx.who!==cur.who)||(pause&&dur>12)||dur>25){out.push(cur);cur=null}
+ }
+ return splitInside(out);
+}
+// A caption can hold the end of one sentence and the start of the next: cut it there, sharing its time by text length.
+const ABBR=/(^|\s)(\d{1,2}|z\.\s?B|d\.\s?h|u\.\s?a|bzw|usw|ca|Nr|Dr|Mr|Mrs|Ms|St|etc|vs|e\.g|i\.e)\.$/i;
+function splitInside(cues){
+ const out=[];
+ for(const c of cues){
+  const parts=[];let last=0;const re=/[.!?…。！？]+["'”»)]*\s+/g;let m;
+  while((m=re.exec(c.text))){const end=m.index+m[0].length,piece=c.text.slice(last,end).trim();if(ABBR.test(piece.replace(/["'”»)]+$/,'')))continue;parts.push(piece);last=end}
+  const rest=c.text.slice(last).trim();if(rest)parts.push(rest);
+  // keep very short pieces ("Ja.") with a neighbour
+  for(let i=parts.length-1;i>0;i--)if(parts[i].length<8||parts[i-1].length<8){parts[i-1]+=' '+parts[i];parts.splice(i,1)}
+  if(parts.length<2||typeof c.start!=='number'){out.push(c);continue}
+  const n=parts.reduce((a,p)=>a+p.length,0);let t=c.start;
+  parts.forEach((p,i)=>{const d=(c.end-c.start)*p.length/n;out.push({...c,text:p,start:+t.toFixed(3),end:+(i===parts.length-1?c.end:t+d).toFixed(3)});t+=d});
+ }
+ return out;
+}
+function even(cues,from,to){
+ const n=cues.reduce((a,c)=>a+c.text.length,0)||1;let t=from;
+ for(const c of cues){c.start=t;t+=(to-from)*c.text.length/n;c.end=t}
+}
+function fileDuration(f){return new Promise(res=>{const v=document.createElement('video');v.preload='metadata';const u=URL.createObjectURL(f);v.onloadedmetadata=()=>{res(v.duration);URL.revokeObjectURL(u)};v.onerror=()=>{res(0);URL.revokeObjectURL(u)};v.src=u;setTimeout(()=>res(0),8000)})}
+
+// tap sync
+function startSync(){
+ const l=L();if(!l||l.kind!=='media'||!media.src)return toast('Choose the media file first.');
+ sync={i:0};guard=-1;$('edit').hidden=true;$('syncBar').hidden=false;media.currentTime=0;updSync();
+ media.play().catch(()=>toast('Press Mark when ready, then play.'));
+}
+function updSync(){const c=L().cues[sync.i];$('syncNext').textContent=c?c.text:'—'}
+function mark(){
+ const l=L(),c=l.cues,t=media.currentTime;
+ c[sync.i].start=t;if(sync.i>0)c[sync.i-1].end=t;
+ setIdx(sync.i);sync.i++;
+ if(sync.i>=c.length)return finishSync();
+ updSync();drawTL();
+}
+function finishSync(){
+ if(!sync)return;
+ const l=L(),c=l.cues,d=isFinite(media.duration)&&media.duration>0?media.duration:(c.at(-1).end||c.length*3),k=sync.i;
+ if(k>0){const rest=c.slice(k-1);even(rest,c[k-1].start,Math.max(d,c[k-1].start+rest.length))}
+ sync=null;$('syncBar').hidden=true;media.pause();save();renderTx();drawTL();renderStudy();toast(k?'Timing saved. Fine-tune any line with Edit line.':'Nothing marked; kept the previous timing.');
+}
+
+// Claude
+async function claudeText(prompt,opts){if(!sample)throw {message:'No AI is available here.'};return sample(prompt,Object.assign({modelTier:'quick'},opts||{}))}
+function aiErr(e){
+ if(sample?.local)return toast(e?.message||'The local AI couldn’t answer.');
+ if(e?.code==='not_granted'){claudeSample=null;pickAI();return toast('Claude access was declined.')}
+ toast(e?.code==='rate_limited'?'Claude is busy. Try again in a moment.':'Claude couldn’t answer'+(e?.message?': '+e.message:'.'))
+}
+// ---- local AI through the Echo server (Ollama); same shape as Claude's sample(): (prompt,{onText}) -> {text}, and .json(prompt) ----
+let claudeSample=null;
+async function localText(prompt,opts={}){
+ let r;try{r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,json:!!opts.json,model:S.set.aiModel||API?.ai?.model})})}catch(e){throw {message:offMsg(),net:true}}
+ if(!r.ok){let j=null;try{j=await r.json()}catch(e){}throw {message:j?.error||`The AI answered ${r.status}.`}}
+ const rd=r.body.getReader(),dec=new TextDecoder();let buf='',text='';
+ for(;;){
+  const {value,done}=await rd.read();if(done)break;
+  buf+=dec.decode(value,{stream:true});let i;
+  while((i=buf.indexOf('\n'))>=0){
+   const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line.trim())continue;
+   const j=JSON.parse(line);if(j.error)throw {message:j.error};
+   if(j.t!=null){text=j.t;opts.onText?.({text})}
+  }
+ }
+ return {text};
+}
+const localAI=Object.assign(localText,{local:true,json:async(prompt)=>{
+ const {text}=await localText(prompt,{json:/\{/.test(prompt)&&!/JSON array/.test(prompt)});
+ const s=text.replace(/^[\s\S]*?```(?:json)?\s*|```[\s\S]*$/g,'').trim();
+ let v;try{v=JSON.parse(s)}catch(e){const m=s.match(/[\[{][\s\S]*[\]}]/);if(!m)throw {message:'The local AI didn’t answer in the expected format. Try again.'};v=JSON.parse(m[0])}
+ // asked for an array but got {"translations": [...]}: unwrap it
+ if(/JSON array/.test(prompt)&&!Array.isArray(v)&&v&&typeof v==='object'){const a=Object.values(v).find(Array.isArray);if(a)v=a}
+ return v;
+}});
+// Claude when this page has it (claude.ai), else the local AI when the Echo server reaches one
+function pickAI(){
+ sample=claudeSample||(API?.ai?localAI:null);
+ const a=API?.ai,show=!claudeSample&&!!a;$('aiPick').hidden=!show;
+ if(show){
+  // the server's default (Gemini when it has a key) unless the person picked a model themselves
+  if(!S.set.aiPicked||!a.models.some(m=>m.name===S.set.aiModel))S.set.aiModel=a.model;
+  $('aiModel').innerHTML=a.models.map(m=>`<option value="${esc(m.name)}">${m.provider==='gemini'?'Gemini · ':'Local · '}${esc(m.name)}${m.gb?` (${m.gb} GB)`:''}</option>`).join('');
+  $('aiModel').value=S.set.aiModel;
+  fetch('/api/ai/warm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:S.set.aiModel})}).catch(()=>{});
+ }
+ renderStudy();autoTranslate();
+}
+$('aiModel').onchange=()=>{S.set.aiModel=$('aiModel').value;S.set.aiPicked=true;save();pickAI()};
+// ---- DeepL (through the local Echo server) ----
+const DEEPL_TARGET={English:'EN-US',Spanish:'ES',French:'FR',German:'DE',Italian:'IT',Portuguese:'PT-BR',Russian:'RU',Ukrainian:'UK',Japanese:'JA',Korean:'KO',Chinese:'ZH-HANS',Polish:'PL',Turkish:'TR',Arabic:'AR',Hindi:'HI',Vietnamese:'VI',Indonesian:'ID',Dutch:'NL'};
+const deeplOn=()=>!!(API?.deepl&&!API.deepl.error&&DEEPL_TARGET[S.set.native]);
+async function deeplTranslate(texts,lang,context){
+ const r=await postJSON('/api/translate',{texts,target:DEEPL_TARGET[S.set.native],source:lang&&lang!=='auto'?lang.split('-')[0].toUpperCase():undefined,context});
+ if(API?.deepl&&!API.deepl.error)API.deepl.used=(API.deepl.used||0)+texts.join('').length;
+ renderDeepl();return r.translations;
+}
+function renderDeepl(){
+ const d=API?.deepl,el=$('dlInfo');if(!API||API.stale){el.hidden=true;return}
+ el.hidden=false;
+ el.innerHTML=!d?'Translations: <button class="linkish" data-a="deepl">use DeepL</button>'
+  :d.error?`DeepL: ${esc(d.error)} <button class="linkish" data-a="deepl">Change key</button>`
+  :`Translations by DeepL${d.limit?` · ${Math.round(d.used/1000).toLocaleString()}k of ${Math.round(d.limit/1000).toLocaleString()}k characters used`:''}${DEEPL_TARGET[S.set.native]?'':' (not for '+esc(S.set.native)+')'} <button class="linkish" data-a="deepl">Change key</button>`;
+}
+$('dlInfo').addEventListener('click',e=>{if(e.target.closest('[data-a=deepl]')){$('dkMsg').hidden=true;$('dkKey').value='';$('dkRemove').hidden=!API?.deepl;$('mDeepl').classList.add('open');$('dkKey').focus()}});
+$('dkCancel').onclick=()=>$('mDeepl').classList.remove('open');
+async function saveDeeplKey(key){
+ const b=$('dkSave');b.disabled=true;$('dkMsg').hidden=true;
+ try{const r=await postJSON('/api/deepl/key',{key});API.deepl=r.deepl;$('dkKey').value='';$('mDeepl').classList.remove('open');renderDeepl();renderStudy();autoTranslate();toast(r.deepl?'DeepL is set up for translations.':'DeepL key removed.')}
+ catch(e){$('dkMsg').textContent=e.message;$('dkMsg').hidden=false}
+ b.disabled=false;
+}
+$('dkSave').onclick=()=>{const k=$('dkKey').value.trim();if(k)saveDeeplKey(k)};
+$('dkRemove').onclick=()=>saveDeeplKey('');
+// ---- Gemini (through the Echo server): transcription and AI ----
+function renderGemini(){
+ const g=API?.gemini,el=$('gmInfo');if(!API||API.stale){el.hidden=true;return}
+ el.hidden=false;
+ el.innerHTML=!g?'Gemini: <button class="linkish" data-a="gemini">add an API key</button> for transcription and AI'
+  :g.fromServer?`Gemini is set up on the server (${esc(g.model)})`
+  :`Gemini is set up (${esc(g.model)}) <button class="linkish" data-a="gemini">Change key</button>`;
+}
+$('gmInfo').addEventListener('click',e=>{if(e.target.closest('[data-a=gemini]')){$('gkMsg').hidden=true;$('gkKey').value='';$('gkRemove').hidden=!API?.gemini;$('mGemini').classList.add('open');$('gkKey').focus()}});
+$('gkCancel').onclick=()=>$('mGemini').classList.remove('open');
+async function saveGeminiKey(key){
+ const b=$('gkSave');b.disabled=true;$('gkMsg').hidden=true;
+ try{
+  await postJSON('/api/gemini/key',{key});
+  Object.assign(API,await api('/api/status'));
+  // a new key: explanations switch to Gemini (another model can still be picked under AI)
+  if(API.gemini&&API.ai)S.set.aiModel=API.ai.model;
+  $('gkKey').value='';$('mGemini').classList.remove('open');
+  setupTx();renderGemini();pickAI();renderLbar();
+  toast(API.gemini?'Gemini is set up.':'Gemini key removed.');
+ }catch(e){$('gkMsg').textContent=e.message;$('gkMsg').hidden=false}
+ b.disabled=false;
+}
+$('gkSave').onclick=()=>{const k=$('gkKey').value.trim();if(k)saveGeminiKey(k)};
+$('gkRemove').onclick=()=>saveGeminiKey('');
+// transcription options in the New lesson dialog
+function setupTx(){
+ const both=!!(API?.local&&API?.gemini);
+ $('fEngRow').hidden=!both;if(both)$('fEng').value=S.set.engine||'local';
+ if(canTx()&&$('fWhRow').hidden){$('fWhRow').hidden=false;$('fWh').checked=true}
+ if(!canTx())$('fWhRow').hidden=true;
+ fillLangs();
+}
+$('fEng').onchange=()=>{S.set.engine=$('fEng').value;save()};
+
+async function translateLine(){
+ const l=L(),c=l.cues[idx],b=$('bTr');b.disabled=true;b.textContent='Translating…';
+ try{
+  if(deeplOn()){
+   // the lines around it help DeepL with pronouns and ellipsis; they aren't translated or charged
+   const ctx=[l.cues[idx-1]?.text,l.cues[idx+1]?.text].filter(Boolean).join(' ');
+   c.tr=(await deeplTranslate([c.text],l.lang,ctx))[0].trim();
+  }else{const r=await claudeText(`Translate this ${langName(l.lang)} sentence into natural ${S.set.native}. Reply with the translation only, no quotes or notes.\n\n${c.text}`);c.tr=r.text.trim()}
+  c.trl=S.set.native;
+  save();renderTx();if(L()===l&&l.cues[idx]===c){$('sTr').textContent=c.tr}
+ }catch(e){deeplOn()?toast(e.message):aiErr(e)}
+ b.disabled=false;b.textContent=c.tr?'Translate again':'Translate';
+}
+async function explainLine(){
+ const l=L(),c=l.cues[idx],box=$('sEx'),b=$('bEx');box.hidden=false;box.textContent='Thinking…';b.disabled=true;
+ try{
+  const r=await claudeText(`You are a friendly ${langName(l.lang)} teacher. A learner whose language is ${S.set.native} is studying this line${c.who?` (said by ${c.who})`:''}:\n\n"${c.text}"\n\nWrite in ${S.set.native}, plain text without markdown or asterisks, under 140 words: 1) a natural translation, 2) the key grammar points, 3) any idioms, slang or cultural notes. Use short lines.`,{onText:({text})=>{if(l.cues[idx]===c)box.textContent=text}});
+  c.ex=r.text.trim();save();if(l.cues[idx]===c)box.textContent=c.ex;
+ }catch(e){
+  if(sample?.local&&e?.message){box.hidden=false;box.textContent=e.message+(c.ex?'\n\n'+c.ex:'')}
+  else{box.hidden=!c.ex;box.textContent=c.ex||''}
+  aiErr(e);
+ }
+ b.disabled=false;
+}
+// ---- whole-lesson translation, in the background ----
+// A line needs translating when it has none, or has one in another language than "Explain in"
+// (c.trl records the language; older translations without it count as current).
+const needsTr=c=>!c.tr||(c.trl&&c.trl!==S.set.native);
+const trBusy=new Map(); // lesson id -> {done,total}
+function trButton(){
+ const l=L(),b=$('bAll');if(!b||!l)return;const p=trBusy.get(l.id);
+ b.disabled=!!p;b.textContent=p?`Translating… ${p.done} of ${p.total}`:'Translate all lines';
+}
+// Translates every line that needs it: DeepL when it's set up, otherwise the AI. force: redo all lines.
+async function translateLesson(l,{force=false,quiet=false}={}){
+ if(!l||trBusy.has(l.id)||!l.cues.length)return;
+ if(!deeplOn()&&!sample)return;
+ if(langName(l.lang)===S.set.native||l.lang==='auto')return; // nothing to translate into, or language unknown yet
+ if(l.job&&!['done','error'].includes(l.job.state))return;     // wait until the transcript is final
+ const todo=l.cues.filter(c=>force||needsTr(c));if(!todo.length)return;
+ const native=S.set.native,useDeepl=deeplOn(),N=useDeepl?50:40,p={done:0,total:todo.length};
+ trBusy.set(l.id,p);trButton();
+ try{
+  for(let s=0;s<todo.length;s+=N){
+   if(!S.lessons.includes(l)||S.set.native!==native)break; // lesson deleted or language changed: stop
+   const part=todo.slice(s,s+N);
+   const r=useDeepl?await deeplTranslate(part.map(c=>c.text),l.lang):await sample.json(`Translate each ${langName(l.lang)} line into natural ${native}, using the surrounding lines for context. Return only a JSON array of exactly ${part.length} strings in the same order.\n\n${JSON.stringify(part.map(c=>c.text))}`,{modelTier:'quick'});
+   if(!Array.isArray(r)||r.length!==part.length)throw {message:'the translation came back out of step'};
+   part.forEach((c,i)=>{c.tr=String(r[i]??'').trim();c.trl=native});
+   p.done+=part.length;save();
+   if(l===L()){renderTx();trButton();const c=l.cues[idx];if(c)$('sTr').textContent=c.tr||''}
+  }
+  if(!quiet&&p.done)toast(`“${l.title}”: ${p.done} lines translated${useDeepl?' by DeepL':''}.`);
+ }catch(e){useDeepl?toast(e.message):aiErr(e)}
+ finally{trBusy.delete(l.id);trButton();if(l===L())renderStudy()}
+}
+// called whenever a lesson opens or gets its transcript, and when a translator becomes available
+let autoT=null;
+function autoTranslate(l=L()){clearTimeout(autoT);if(navigator.onLine)autoT=setTimeout(()=>translateLesson(l),300)}
+async function translateAll(){
+ const l=L();if(!S.set.showTr){S.set.showTr=true;save();syncToggles();renderTx()}
+ await translateLesson(l,{force:!l.cues.some(needsTr)});
+}
+let curW=null;
+async function lookup(w,i){
+ const l=L(),c=l.cues[i];
+ const o={id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,lemma:'',pos:'',meaning:'',note:'',sentence:c.text,lang:l.lang,lesson:l.title,added:Date.now()};curW=o;
+ const box=$('word');box.hidden=false;openSheet();
+ box.innerHTML=`<div class="wh"><h3 lang="${esc(l.lang)}">${esc(w)}</h3><button id="wSay" aria-label="Hear the word"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Hear</button></div><div id="wHead" class="hint"></div><div id="wMean" style="font-weight:600"></div><div id="wNote" class="hint"></div><div class="btns"><button id="wSave" class="pri">Save word</button><button id="wX">Close</button></div>`;
+ $('wHead').textContent=sample?'Looking it up…':'Meanings need Claude or a local AI, and neither is available here. You can still save the word with its sentence.';
+ if(S.vocab.some(v=>v.lang===l.lang&&v.word.toLowerCase()===w.toLowerCase())){$('wSave').textContent='Saved';$('wSave').disabled=true}
+ if(!sample)return;
+ if(sample.local&&!navigator.onLine){$('wHead').textContent='You’re offline: meanings need the internet. You can still save the word with its sentence.';return}
+ const slow=sample.local&&setTimeout(()=>{if(curW===o&&!o.meaning)$('wHead').textContent='Still waiting: the local AI is probably loading the model. A big model can take a few minutes the first time.'},8000);
+ try{
+  const r=await sample.json(`A learner of ${langName(l.lang)} tapped the word "${w}" in this sentence: "${c.text}". Answer in ${S.set.native}. Return only JSON: {"lemma": "dictionary form", "pos": "part of speech", "meaning": "short meaning in this context", "note": "one short usage, conjugation or grammar note"}`,{modelTier:'quick'});
+  if(curW!==o)return;
+  for(const k of ['lemma','pos','meaning','note'])o[k]=String(r?.[k]??'');
+  $('wHead').textContent=[o.lemma&&o.lemma.toLowerCase()!==w.toLowerCase()?o.lemma:'',o.pos].filter(Boolean).join(' · ');
+  $('wMean').textContent=o.meaning;$('wNote').textContent=o.note;
+ }catch(e){if(curW===o)$('wHead').textContent=sample?.local&&e?.message?e.message:'Couldn’t look it up.';aiErr(e)}
+ finally{clearTimeout(slow)}
+}
+
+// scoring
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+const toks=(s,lang)=>(isCJK(lang)?s.match(/[\p{L}\p{N}]/gu):s.match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu))||[];
+function compare(target,said,lang){
+ const a=toks(target,lang),b=toks(said,lang).map(norm),an=a.map(norm),n=a.length,m=b.length;
+ const dp=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+ for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)dp[i][j]=an[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+ const hit=new Array(n).fill(false);let i=0,j=0;
+ while(i<n&&j<m){if(an[i]===b[j]){hit[i]=true;i++;j++}else if(dp[i+1][j]>=dp[i][j+1])i++;else j++}
+ const score=n?Math.round(100*hit.filter(Boolean).length/n):0;
+ return `<div class="score">${score}%</div><div class="cmp${isCJK(lang)?' cjk':''}" lang="${esc(lang)}">${a.map((w,k)=>`<span class="${hit[k]?'hit':'miss'}">${esc(w)}</span>`).join('')}</div><div class="hint">${score===100?'Every word matched.':'Underlined words were missed or misheard.'}</div>`;
+}
+let dBuf='',dOn=false,shIdx=0;
+function wireDict(){
+ dict.onPartial(({text})=>{if(dOn)$('shLive').textContent=(dBuf+' '+text).trim()});
+ dict.onFinal(({text})=>{if(dOn){dBuf=(dBuf+' '+text).trim();$('shLive').textContent=dBuf}});
+ dict.onState(({state})=>{const was=dOn;dOn=state==='listening';$('micTx').textContent=dOn?'Stop and score':'Start speaking';if(was&&!dOn){const l=L();if(l&&shIdx===idx){$('shLive').textContent=dBuf?'You said: '+dBuf:'Nothing was heard.';if(dBuf)$('shOut').innerHTML=compare(l.cues[idx].text,dBuf,l.lang)}}});
+}
+
+// events
+$('tx').addEventListener('click',e=>{
+ const btn=e.target.closest('button');
+ if(btn?.id==='eImp')return openImport();
+ if(btn?.id==='eDemo'){S.demoGone=false;S.lessons.unshift(structuredClone(DEMO));S.cur=DEMO.id;save();return openLesson()}
+ const r=e.target.closest('.row');if(!r)return;const i=+r.dataset.i;
+ const w=e.target.closest('.w');
+ if(S.set.hide&&!r.classList.contains('peek')){r.classList.add('peek');go(i,true);return}
+ if(w){if(i!==idx)go(i,false);lookup(w.dataset.w,i);return}
+ go(i,true);
+});
+$('sLine').addEventListener('click',e=>{const w=e.target.closest('.w');if(w)lookup(w.dataset.w,idx)});
+$('word').addEventListener('click',e=>{
+ const id=e.target.closest('button')?.id;
+ if(id==='wX'){$('word').hidden=true;curW=null}
+ if(id==='wSay'&&curW){stopAll();say(curW.word).catch(()=>{})}
+ if(id==='wSave'&&curW){S.vocab.push(curW);save();syncToggles();$('wSave').textContent='Saved';$('wSave').disabled=true;renderTx();const l=L();$('sLine').innerHTML=words(l.cues[idx].text,l.lang);toast('Saved to your words.')}
+});
+$('segs').addEventListener('click',e=>{const s=e.target.closest('.seg');if(s){e.stopPropagation();go(+s.dataset.i,true)}});
+$('tl').addEventListener('click',e=>{const l=L();if(!l||l.kind!=='media'||!media.src||sync)return;const r=$('tl').getBoundingClientRect();media.currentTime=Math.max(0,(e.clientX-r.left)/r.width*total());guard=-1;const j=l.cues.findIndex(x=>media.currentTime>=x.start&&media.currentTime<x.end);if(j>=0)setIdx(j);updHead()});
+$('play').onclick=togglePlay;
+$('bPrev').onclick=()=>go(idx-1,playing);
+$('bNext').onclick=()=>go(idx+1,playing);
+$('bRe').onclick=()=>go(idx,true);
+function tog(k){S.set[k]=!S.set[k];save();syncToggles();if(k==='hide'||k==='showTr')renderTx();if(k==='loop'&&!S.set.loop)guard=-1}
+$('tLoop').onclick=()=>tog('loop');$('tAuto').onclick=()=>tog('auto');$('tHide').onclick=()=>tog('hide');$('tTr').onclick=()=>tog('showTr');
+$('rate').onchange=()=>{S.set.rate=+$('rate').value;save();media.playbackRate=S.set.rate;try{tts?.setRate?.(Math.max(.7,Math.min(1.5,S.set.rate)))}catch(e){}};
+$('lesson').onchange=()=>{S.cur=$('lesson').value;save();openLesson()};
+$('bTr').onclick=translateLine;$('bEx').onclick=explainLine;$('bAll').onclick=translateAll;$('bEdit').onclick=openEdit;
+$('native').innerHTML=NATIVE.map(n=>`<option${n===S.set.native?' selected':''}>${n}</option>`).join('');
+$('native').onchange=()=>{S.set.native=$('native').value;save();renderDeepl();renderStudy();renderTx();autoTranslate()};
+$('bMic').onclick=()=>{
+ if(!dict)return;
+ if(dOn){dict.stop().catch(()=>{});return}
+ stopAll();dBuf='';shIdx=idx;$('shOut').innerHTML='';$('shLive').textContent='Listening…';
+ dict.start().catch(e=>{$('shLive').textContent='';if(e?.code==='not_granted'){dict=null;renderStudy();toast('Microphone access was declined.')}else toast('Couldn’t start listening.')});
+};
+$('bChk').onclick=()=>{const l=L(),v=$('dIn').value.trim();if(!l||!v)return;$('dOut').innerHTML=compare(l.cues[idx].text,v,l.lang)};
+$('dIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('bChk').click()});
+// edit
+$('eCancel').onclick=()=>$('edit').hidden=true;
+$('eNowS').onclick=()=>$('eStart').value=media.currentTime.toFixed(2);
+$('eNowE').onclick=()=>$('eEnd').value=media.currentTime.toFixed(2);
+$('eSave').onclick=()=>{
+ const l=L(),c=l.cues[idx],t=$('eText').value.trim();if(!t)return toast('A line needs some text.');
+ if(t!==c.text){c.text=t;delete c.ex}c.tr=$('eTr').value.trim();
+ if(l.kind==='media'){const s=+$('eStart').value,e=+$('eEnd').value;if(!(e>s))return toast('The end must come after the start.');c.start=s;c.end=e;l.cues.sort((a,b)=>a.start-b.start);idx=l.cues.indexOf(c)}
+ save();renderTx();drawTL();renderStudy();follow();toast('Line saved.');
+};
+$('eDelLine').onclick=()=>{const l=L();if(l.cues.length<2)return toast('A lesson needs at least one line.');confirmBox('Delete this line?',()=>{l.cues.splice(idx,1);idx=Math.min(idx,l.cues.length-1);l.pos=idx;save();renderTx();drawTL();renderStudy()})};
+$('eResync').onclick=startSync;
+$('bMark').onclick=()=>sync&&mark();$('bSyncDone').onclick=finishSync;
+// reattach
+$('bRa').onclick=()=>$('fRa').click();
+$('fRa').onchange=async()=>{const f=$('fRa').files[0],l=L();if(!f||!l)return;
+ if(API){try{const u=await upload(f);l.mediaUrl=u.mediaUrl;l.mediaId=u.mediaId}catch(e){$('fRa').value='';return toast(e.message)}}
+ else try{await putBlob(l.id,f)}catch(e){}
+ l.mediaName=f.name;l.video=/^video/.test(f.type);l.kind='media';save();$('fRa').value='';openLesson()};
+// confirm
+function confirmBox(text,yes,label){$('cText').textContent=text;$('cYes').textContent=label||'Delete';$('mConf').classList.add('open');$('cYes').focus();$('cYes').onclick=()=>{$('mConf').classList.remove('open');yes()}}
+$('cNo').onclick=()=>$('mConf').classList.remove('open');
+$('bDel').onclick=()=>{const l=L();if(!l)return;confirmBox(`Delete “${l.title}”? Its lines, translations and timing go too; saved words stay.`,()=>{S.lessons=S.lessons.filter(x=>x!==l);if(l.id===DEMO.id)S.demoGone=true;delBlob(l.id);dropMedia(l.mediaUrl);S.cur=S.lessons[0]?.id||null;save();openLesson()})};
+// words
+function renderWords(){
+ const q=$('wq').value.trim().toLowerCase();
+ const list=S.vocab.filter(v=>!q||(v.word+' '+v.lemma+' '+v.meaning).toLowerCase().includes(q)).sort((a,b)=>b.added-a.added);
+ $('wlist').innerHTML=list.length?list.map(v=>`<li><div><b lang="${esc(v.lang)}">${esc(v.word)}</b>${v.lemma&&v.lemma.toLowerCase()!==v.word.toLowerCase()?` <span class="hint">(${esc(v.lemma)})</span>`:''} <span class="hint">${esc([v.pos,langName(v.lang)].filter(Boolean).join(' · '))}</span>${v.meaning?`<div>${esc(v.meaning)}</div>`:''}<div class="ctx" lang="${esc(v.lang)}">${esc(v.sentence)}</div></div><button data-del="${esc(v.id)}">Remove</button></li>`).join(''):`<li class="hint">${S.vocab.length?'No words match.':'No saved words yet. Tap any word in a transcript to look it up and save it.'}</li>`;
+}
+$('bWords').onclick=()=>{renderWords();$('mWords').classList.add('open');$('wq').focus()};
+$('wClose').onclick=()=>$('mWords').classList.remove('open');
+$('wq').oninput=renderWords;
+$('wlist').onclick=e=>{const id=e.target.closest('[data-del]')?.dataset.del;if(!id)return;S.vocab=S.vocab.filter(v=>v.id!==id);save();syncToggles();renderWords();renderTx();renderStudy()};
+$('wCopy').onclick=()=>{const t=['word\tlemma\tpart of speech\tmeaning\tsentence\tlanguage',...S.vocab.map(v=>[v.word,v.lemma,v.pos,v.meaning,v.sentence,langName(v.lang)].map(x=>String(x||'').replace(/\s+/g,' ')).join('\t'))].join('\n');navigator.clipboard.writeText(t).then(()=>toast('Copied. Paste into a spreadsheet or flashcard app.'),()=>toast('Copy was blocked by the browser.'))};
+// import
+// "Detect automatically" needs the local server; the last language used is remembered
+function fillLangs(){
+ const sel=S.set.lang&&(S.set.lang!=='auto'||canTx())?S.set.lang:canTx()?'auto':'es';
+ $('fLang').innerHTML=(canTx()?'<option value="auto">Detect automatically</option>':'')+LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join('');
+ $('fLang').value=sel;
+}
+fillLangs();
+function openImport(){$('fMsg').hidden=true;fillLangs();$('mImport').classList.add('open');$('fTitle').focus();updTiming()}
+function updTiming(){$('fTiming').hidden=!$('fMedia').files.length}
+$('fMedia').onchange=()=>{updTiming();const f=$('fMedia').files[0];if(f&&!$('fTitle').value)$('fTitle').value=f.name.replace(/\.[^.]+$/,'')};
+$('fSubs').onchange=()=>{const f=$('fSubs').files[0];if(f&&!$('fTitle').value)$('fTitle').value=f.name.replace(/\.[^.]+$/,'').replace(/_/g,':')};
+$('bImport').onclick=openImport;
+$('fCancel').onclick=()=>$('mImport').classList.remove('open');
+$('fCreate').onclick=async()=>{
+ const msg=m=>{$('fMsg').textContent=m;$('fMsg').hidden=false};
+ const link=API?$('fLink').value.trim():'';
+ if(link)return importLink(link);
+ const mf=$('fMedia').files[0],sf=$('fSubs').files[0];let txt=$('fText').value;
+ if(sf)try{txt=await sf.text()}catch(e){return msg('That subtitle file couldn’t be read.')}
+ const timed=/-->/.test(txt);
+ const wh=!!(mf&&!timed&&API?.whisper&&$('fWh').checked);
+ let cues=wh?[]:timed?parseSubs(txt):splitText(txt);
+ if(!cues.length&&!wh)return msg(API?'Add a link, a media file to transcribe, or a transcript.':'Add a transcript: paste text or choose a subtitle file.');
+ if(timed&&$('fJoin').checked)cues=joinCues(cues);
+ if($('fLang').value==='auto'&&!wh)return msg('Choose the lesson’s language: it can only be detected when the audio is transcribed.');
+ S.set.lang=$('fLang').value;
+ const l={id:'l'+Date.now().toString(36),title:$('fTitle').value.trim()||(mf?mf.name:'Untitled lesson'),lang:$('fLang').value,kind:mf?'media':'speech',video:!!(mf&&/^video/.test(mf.type)),cues,pos:0,mediaName:mf?.name||'',capt:timed?'file':null};
+ const tap=mf&&!timed&&!wh&&$('fTap').checked;
+ $('fCreate').disabled=true;$('fCreate').textContent=mf&&API?'Uploading…':'Creating…';
+ try{
+  if(mf){
+   if(API){try{const u=await upload(mf);l.mediaUrl=u.mediaUrl;l.mediaId=u.mediaId}catch(e){return msg(e.message)}}
+   else try{await putBlob(l.id,mf)}catch(e){toast('This browser can’t keep the file; re-choose it next visit.')}
+   if(!timed&&!wh){let d=await fileDuration(mf);if(!(d>0&&isFinite(d)))d=cues.reduce((a,c)=>a+c.text.length,0)*0.08;even(cues,0,d)}
+  }
+  S.lessons.push(l);S.cur=l.id;save();
+  $('mImport').classList.remove('open');for(const id of['fLink','fTitle','fText','fMedia','fSubs'])$(id).value='';
+  await openLesson();
+  if(wh)startJob(l,{mediaId:l.mediaId,transcribe:true});
+  if(tap){const go2=()=>startSync();if(media.readyState>=1)go2();else media.addEventListener('loadedmetadata',go2,{once:true});toast('Tap Mark as each line begins.')}
+ }finally{$('fCreate').disabled=false;$('fCreate').textContent='Create lesson'}
+};
+// modals close on backdrop / Escape
+for(const m of document.querySelectorAll('.modal'))m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open')});
+addEventListener('keydown',e=>{
+ if(e.key==='Escape'){document.querySelectorAll('.modal.open').forEach(m=>m.classList.remove('open'));return}
+ if(document.querySelector('.modal.open')||e.ctrlKey||e.metaKey||e.altKey)return;
+ const t=e.target;if(t.closest?.('input,textarea,select'))return;
+ if(t.closest?.('button')&&(e.key===' '||e.key==='Enter'))return;
+ const k=e.key;
+ if(k===' '){e.preventDefault();sync?mark():togglePlay()}
+ else if(k==='ArrowLeft'){e.preventDefault();go(idx-1,playing)}
+ else if(k==='ArrowRight'){e.preventDefault();go(idx+1,playing)}
+ else if(k==='ArrowUp'){e.preventDefault();go(idx,true)}
+ else if(k==='l')tog('loop');else if(k==='a')tog('auto');else if(k==='h')tog('hide');else if(k==='t')tog('showTr');
+});
+
+// boot
+openLesson();
+cap('tts').then(t=>{tts=t});
+// the server's status; offline, the last one this device saw, so lessons on the device still play
+const SK='echo.status';
+function useStatus(s,offline){
+ API=Object.assign(s,{offline:!!offline});
+ // an Echo server started before the last update can't do what this page asks of it
+ if(!(s.version>=4)){API.stale=true;renderLbar();return}
+ $('fLinkRow').hidden=false;
+ setupTx();pickAI();renderDeepl();renderGemini();
+ renderLbar();poll();
+ if(!offline){checkDevice().then(keepOffline);autoTranslate()}
+}
+function loadStatus(){
+ return fetch('/api/status',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(s=>{
+  if(!s?.ok)return;
+  try{localStorage.setItem(SK,JSON.stringify(s))}catch(e){}
+  useStatus(s,false);
+ }).catch(()=>{
+  let s=null;try{s=JSON.parse(localStorage.getItem(SK))}catch(e){}
+  if(s?.ok&&!API)useStatus(s,true);
+  else if(API&&!API.offline){API.offline=true;renderLbar()}
+ });
+}
+loadStatus();
+addEventListener('online',()=>{loadStatus();toast('Back online.')});
+addEventListener('offline',()=>{if(API){API.offline=true;renderLbar()}toast('You’re offline. Lessons on this device still play; explanations need the internet.')});
+// the app shell and saved media, for offline use and "Add to Home Screen" (not inside the claude.ai artifact)
+if('serviceWorker' in navigator&&window.isSecureContext&&!window.claude&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('/sw.js').catch(()=>{});
+cap('sample').then(s=>{claudeSample=s;pickAI()});
+cap('dictation').then(d=>{dict=d;if(d)wireDict();renderStudy()});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
