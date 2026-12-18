@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Echo listening studio</title>
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="gemini.js"></script>
 <meta name="theme-color" content="#2440e6">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -238,7 +239,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
   <h2 id="impH">New lesson</h2>
   <p class="hint" style="margin:0">Add audio or video with its subtitles (.srt or .vtt), or with plain text you sync by tapping. Text alone is read aloud line by line.</p>
   <div id="fLinkRow" hidden>
-   <label>YouTube or web link<input id="fLink" type="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…"></label>
+   <label id="fLinkLabel">YouTube or web link<input id="fLink" type="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…"></label>
    <fieldset id="fDl" class="panel" style="padding:10px 12px;margin:8px 0 0;border:0">
     <legend class="hint" style="padding:0">Play it from</legend>
     <label class="radio"><input type="radio" name="dl" value="" checked> Stream from YouTube (nothing is downloaded)</label>
@@ -246,7 +247,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
     <label class="radio"><input type="radio" name="dl" value="video"> Download video with audio (up to 1080p, larger)</label>
     <span class="hint">Links that aren’t YouTube are always downloaded: streaming turns into audio only.</span>
    </fieldset>
-   <p class="hint" style="margin:6px 0 0">Echo uses the video’s captions when it has them; otherwise it transcribes the audio (Gemini reads YouTube videos without downloading them). Downloading from YouTube (for offline use or to transcribe) isn’t allowed by YouTube’s Terms of Service — keep it to your own study.</p>
+   <p class="hint" style="margin:6px 0 0" id="fLinkHint">Echo uses the video’s captions when it has them; otherwise it transcribes the audio (Gemini reads YouTube videos without downloading them). Downloading from YouTube (for offline use or to transcribe) isn’t allowed by YouTube’s Terms of Service — keep it to your own study.</p>
   </div>
   <div class="two">
    <label>Title<input id="fTitle" placeholder="Podcast episode 12"></label>
@@ -281,7 +282,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
 <div class="modal" id="mGemini" role="dialog" aria-modal="true" aria-labelledby="gkH">
  <div class="card">
   <h2 id="gkH">Gemini</h2>
-  <p class="hint" style="margin:0">Paste a Gemini API key from Google AI Studio (aistudio.google.com, under Get API key). Echo checks it with Google, then keeps it on the Echo server only, in <code>data/gemini.key</code>. Gemini then transcribes audio and YouTube videos, and answers explanations, word lookups and translations (DeepL still translates when it’s set up).</p>
+  <p class="hint" style="margin:0" id="gkTxt">Paste a Gemini API key from Google AI Studio (aistudio.google.com, under Get API key). Echo checks it with Google, then keeps it on the Echo server only, in <code>data/gemini.key</code>. Gemini then transcribes audio and YouTube videos, and answers explanations, word lookups and translations (DeepL still translates when it’s set up).</p>
   <label>Gemini API key<input id="gkKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
   <p id="gkMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
   <div class="btns"><button id="gkSave" class="pri">Check and save</button><button id="gkRemove" hidden>Remove key</button><button id="gkCancel">Cancel</button></div>
@@ -683,7 +684,8 @@ async function upload(f){
 function renderLbar(){
  const l=L(),b=$('lbar');
  if(API?.stale){b.hidden=false;b.innerHTML='<div class="grow"><b style="color:var(--bad)">The Echo server is out of date.</b><br><span class="hint">It was started before Echo was last updated, so downloads, fast transcription and the local AI won’t work. In its window press Ctrl+C, run <code>npm start</code> again, then reload this page.</span></div>';return}
- if(!API||!l||l.kind!=='media'||!(l.videoId||l.mediaId||l.url)){b.hidden=true;return}
+ const solo=!API&&soloOK();
+ if(!(API||solo)||!l||l.kind!=='media'||!(l.videoId||l.mediaId||l.url||(solo&&l.mediaName))){b.hidden=true;return}
  const j=l.job;let h;
  if(j&&!['done','error'].includes(j.state)){
   const live=j.state==='transcribing'&&j.live&&l.cues.length?` · ${l.cues.length} lines so far, you can start listening`:'';
@@ -691,17 +693,17 @@ function renderLbar(){
  }else{
   const capt={manual:'captions from the uploader',auto:'YouTube’s automatic captions (may contain mistakes)',whisper:'transcribed with Whisper',parakeet:'transcribed with Parakeet',gemini:'transcribed with Gemini',file:'your subtitles'}[l.capt]||(l.cues.length?'':'no transcript yet');
   const src=l.videoId?(l.mediaUrl?(l.video?'YouTube · video downloaded':'YouTube · audio downloaded'):'YouTube · streaming'):l.url?'Web':'Your file';
-  const dv=devLine(l),off=API.offline;
-  h=`<div class="grow">${j?.state==='error'?`<b style="color:var(--bad)">${esc(j.error)}</b><br>`:''}${l.note?`<span class="hint">${esc(l.note)}</span><br>`:''}<span class="hint">${esc(src)}${capt?' · '+esc(capt):''}</span>${dv?`<br><span class="hint">${dv}</span>`:''}</div>`;
-  if(!off)h+=(l.videoId&&API.ytdlp&&!l.mediaUrl?`<button data-a="dl-audio">Download audio</button>`:'')
-   +(l.videoId&&API.ytdlp&&!l.video?`<button data-a="dl-video">Download video</button>`:'')
+  const dv=solo?(l.videoId?'':'✓ On this device, plays offline'):devLine(l),off=solo?!navigator.onLine:API.offline;
+  h=`<div class="grow">${j?.state==='error'?`<b style="color:var(--bad)">${esc(j.error)}</b><br>`:''}${l.note?`<span class="hint">${esc(l.note)}</span><br>`:''}<span class="hint">${esc(src)}${capt?' · '+esc(capt):''}</span>${dv?`<br><span class="hint">${dv}</span>`:''}${solo&&!canTx()&&!l.cues.length?'<br><span class="hint">Add a Gemini API key in the study panel to transcribe it.</span>':''}</div>`;
+  if(!off)h+=(l.videoId&&API?.ytdlp&&!l.mediaUrl?`<button data-a="dl-audio">Download audio</button>`:'')
+   +(l.videoId&&API?.ytdlp&&!l.video?`<button data-a="dl-video">Download video</button>`:'')
    +(l.videoId&&l.mediaUrl?`<button data-a="stream">Stream instead</button>`:'')
    +(canTx()?`<button data-a="whisper">${l.cues.length?'Re-transcribe':'Transcribe'}</button>`:'');
   if(!off)h+=(/^https?:\/\//.test(l.url||'')?`<a class="btnlink" href="${esc(l.url)}" target="_blank" rel="noopener">Open original</a>`:'');
  }
  b.innerHTML=h;b.hidden=false;
 }
-const canTx=()=>!!(API&&(API.whisper||API.parakeet||API.gemini));
+const canTx=()=>!!(API?(API.whisper||API.parakeet||API.gemini):soloGem());
 // where to transcribe when the server has both: the choice in the New lesson dialog
 const txEngine=()=>API?.local&&API?.gemini?(S.set.engine||'local'):undefined;
 async function startJob(l,o){
@@ -752,9 +754,10 @@ function applyJob(l,r){
 }
 $('lbar').addEventListener('click',e=>{
  const a=e.target.closest('button')?.dataset.a,l=L();if(!a||!l)return;
+ if(a==='cancel'&&l.job?.solo){soloJobs[l.id]?.abort();l.job={state:'error',error:'Cancelled.'};save();renderLbar()}
  if(a==='cancel'&&l.job?.id){api('/api/jobs/'+l.job.id,{method:'DELETE'}).catch(()=>{});l.job.state='error';l.job.error='Cancelled.';save();renderLbar()}
  if(a==='whisper'){
-  const go1=()=>startJob(l,{...jobSrc(l),transcribe:true,fresh:!!l.cues.length});
+  const go1=()=>API?startJob(l,{...jobSrc(l),transcribe:true,fresh:!!l.cues.length}):soloTranscribe(l);
   if(l.cues.length)confirmBox('Replace this transcript with a new one? Translations and line edits go too.',go1,'Transcribe');else go1();
  }
  if(a==='dl-audio'||a==='dl-video')startJob(l,{videoId:l.videoId,download:a.slice(3)});
@@ -887,6 +890,22 @@ async function localText(prompt,opts={}){
  }
  return {text};
 }
+// ---- Gemini straight from this browser, when there's no Echo server (GitHub Pages); key kept in this browser ----
+const GK='echo.gemini.key';
+const soloOK=()=>!API&&!window.claude&&!!window.EchoGemini;
+const soloGem=()=>soloOK()&&!!EchoGemini.key;
+async function gemText(prompt,opts={}){
+ try{return await EchoGemini.stream(prompt,{model:S.set.gemModel||EchoGemini.models.lite,json:!!opts.json,onText:opts.onText})}
+ catch(e){throw {message:e.message,net:!!e.net}}
+}
+const jsonFrom=fn=>async prompt=>{
+ const {text}=await fn(prompt,{json:/\{/.test(prompt)&&!/JSON array/.test(prompt)});
+ const s=text.replace(/^[\s\S]*?```(?:json)?\s*|```[\s\S]*$/g,'').trim();
+ let v;try{v=JSON.parse(s)}catch(e){const m=s.match(/[\[{][\s\S]*[\]}]/);if(!m)throw {message:'The AI didn’t answer in the expected format. Try again.'};v=JSON.parse(m[0])}
+ if(/JSON array/.test(prompt)&&!Array.isArray(v)&&v&&typeof v==='object'){const a=Object.values(v).find(Array.isArray);if(a)v=a}
+ return v;
+};
+const geminiAI=Object.assign(gemText,{local:true,gem:true,json:jsonFrom(gemText)});
 const localAI=Object.assign(localText,{local:true,json:async(prompt)=>{
  const {text}=await localText(prompt,{json:/\{/.test(prompt)&&!/JSON array/.test(prompt)});
  const s=text.replace(/^[\s\S]*?```(?:json)?\s*|```[\s\S]*$/g,'').trim();
@@ -897,9 +916,15 @@ const localAI=Object.assign(localText,{local:true,json:async(prompt)=>{
 }});
 // Claude when this page has it (claude.ai), else the local AI when the Echo server reaches one
 function pickAI(){
- sample=claudeSample||(API?.ai?localAI:null);
- const a=API?.ai,show=!claudeSample&&!!a;$('aiPick').hidden=!show;
- if(show){
+ sample=claudeSample||(API?.ai?localAI:soloGem()?geminiAI:null);
+ const a=API?.ai,show=!claudeSample&&!!a;$('aiPick').hidden=!show&&!(sample===geminiAI);
+ if(sample===geminiAI){
+  // no server: Gemini Flash-Lite (fast) or Flash
+  const ms=[EchoGemini.models.lite,EchoGemini.models.flash];
+  if(!ms.includes(S.set.gemModel))S.set.gemModel=ms[0];
+  $('aiModel').innerHTML=ms.map(m=>`<option value="${m}">Gemini · ${m}</option>`).join('');
+  $('aiModel').value=S.set.gemModel;
+ }else if(show){
   // the server's default (Gemini when it has a key) unless the person picked a model themselves
   if(!S.set.aiPicked||!a.models.some(m=>m.name===S.set.aiModel))S.set.aiModel=a.model;
   $('aiModel').innerHTML=a.models.map(m=>`<option value="${esc(m.name)}">${m.provider==='gemini'?'Gemini · ':'Local · '}${esc(m.name)}${m.gb?` (${m.gb} GB)`:''}</option>`).join('');
@@ -908,7 +933,7 @@ function pickAI(){
  }
  renderStudy();autoTranslate();
 }
-$('aiModel').onchange=()=>{S.set.aiModel=$('aiModel').value;S.set.aiPicked=true;save();pickAI()};
+$('aiModel').onchange=()=>{if(sample===geminiAI)S.set.gemModel=$('aiModel').value;else{S.set.aiModel=$('aiModel').value;S.set.aiPicked=true}save();pickAI()};
 // ---- DeepL (through the local Echo server) ----
 const DEEPL_TARGET={English:'EN-US',Spanish:'ES',French:'FR',German:'DE',Italian:'IT',Portuguese:'PT-BR',Russian:'RU',Ukrainian:'UK',Japanese:'JA',Korean:'KO',Chinese:'ZH-HANS',Polish:'PL',Turkish:'TR',Arabic:'AR',Hindi:'HI',Vietnamese:'VI',Indonesian:'ID',Dutch:'NL'};
 const deeplOn=()=>!!(API?.deepl&&!API.deepl.error&&DEEPL_TARGET[S.set.native]);
@@ -936,16 +961,32 @@ $('dkSave').onclick=()=>{const k=$('dkKey').value.trim();if(k)saveDeeplKey(k)};
 $('dkRemove').onclick=()=>saveDeeplKey('');
 // ---- Gemini (through the Echo server): transcription and AI ----
 function renderGemini(){
- const g=API?.gemini,el=$('gmInfo');if(!API||API.stale){el.hidden=true;return}
+ const g=API?.gemini,el=$('gmInfo');
+ if(soloOK()){el.hidden=false;el.innerHTML=EchoGemini.key?'Gemini is set up in this browser <button class="linkish" data-a="gemini">Change key</button>':'Gemini: <button class="linkish" data-a="gemini">add your API key</button> for transcription, word meanings and translations';return}
+ if(!API||API.stale){el.hidden=true;return}
  el.hidden=false;
  el.innerHTML=!g?'Gemini: <button class="linkish" data-a="gemini">add an API key</button> for transcription and AI'
   :g.fromServer?`Gemini is set up on the server (${esc(g.model)})`
   :`Gemini is set up (${esc(g.model)}) <button class="linkish" data-a="gemini">Change key</button>`;
 }
-$('gmInfo').addEventListener('click',e=>{if(e.target.closest('[data-a=gemini]')){$('gkMsg').hidden=true;$('gkKey').value='';$('gkRemove').hidden=!API?.gemini;$('mGemini').classList.add('open');$('gkKey').focus()}});
+$('gmInfo').addEventListener('click',e=>{if(e.target.closest('[data-a=gemini]')){
+ $('gkMsg').hidden=true;$('gkKey').value='';$('gkRemove').hidden=soloOK()?!EchoGemini.key:!API?.gemini;
+ if(soloOK())$('gkTxt').textContent='Paste a Gemini API key from Google AI Studio (aistudio.google.com, under Get API key). A key from a project without billing uses the free tier. Echo checks it with Google, then keeps it in this browser only; this page sends it nowhere but Google. Gemini then transcribes your files and YouTube videos, and answers word lookups, explanations and translations.';
+ $('mGemini').classList.add('open');$('gkKey').focus()}});
 $('gkCancel').onclick=()=>$('mGemini').classList.remove('open');
 async function saveGeminiKey(key){
  const b=$('gkSave');b.disabled=true;$('gkMsg').hidden=true;
+ if(soloOK()){
+  try{
+   if(key)await EchoGemini.check(key);
+   if(key)localStorage.setItem(GK,key);else localStorage.removeItem(GK);
+   EchoGemini.key=key;
+   $('gkKey').value='';$('mGemini').classList.remove('open');
+   setupTx();renderGemini();pickAI();renderLbar();
+   toast(key?'Gemini is set up in this browser.':'Gemini key removed from this browser.');
+  }catch(e){$('gkMsg').textContent=e.message;$('gkMsg').hidden=false}
+  b.disabled=false;return;
+ }
  try{
   await postJSON('/api/gemini/key',{key});
   Object.assign(API,await api('/api/status'));
@@ -968,6 +1009,54 @@ function setupTx(){
  fillLangs();
 }
 $('fEng').onchange=()=>{S.set.engine=$('fEng').value;save()};
+
+// ---- transcription in this browser (no server): the file stays on the device; Gemini gets a copy ----
+const soloJobs={};
+const ytIdOf=u=>{try{const x=new URL(u);if(/(^|\.)youtu\.be$/.test(x.hostname))return x.pathname.slice(1,12);if(/(^|\.)youtube(-nocookie)?\.com$/.test(x.hostname)){if(x.searchParams.get('v'))return x.searchParams.get('v').slice(0,11);const m=x.pathname.match(/\/(shorts|embed|live|v)\/([\w-]{11})/);if(m)return m[2]}}catch(e){}return null};
+async function runSolo(l,{blob,name}={}){
+ if(!soloGem())return toast('Add a Gemini API key first (in the study panel).');
+ const ac=new AbortController();soloJobs[l.id]=ac;
+ l.job={solo:true,state:'transcribing',label:'Starting',progress:0,live:!l.cues.length};
+ const upd=()=>{save();if(l===L())renderLbar()};upd();
+ const raw=[];
+ const o={lang:l.lang&&l.lang!=='auto'?l.lang.split('-')[0]:'',total:l.duration||(l===L()&&isFinite(media.duration)?media.duration:0)||0,signal:ac.signal,
+  onStep:s=>{if(l.job){l.job.label=s;l.job.progress=0;upd()}},
+  onProgress:p=>{if(l.job){l.job.progress=Math.round(p*100);upd()}},
+  onCues:c=>{if(!l.job?.live)return;raw.push(...c);const n=l.cues.length;l.cues=joinCues(raw);if(l===L()){renderTx();drawTL();if(!n){idx=0;renderStudy()}}}};
+ try{
+  const r=blob?await EchoGemini.transcribeFile(blob,name||l.mediaName||'audio',o):await EchoGemini.transcribeYouTube(l.videoId,o);
+  if(S.lessons.includes(l))applyJob(l,r);
+ }catch(e){if(S.lessons.includes(l)){l.job={state:'error',error:ac.signal.aborted?'Cancelled.':e.message};upd()}}
+ delete soloJobs[l.id];
+}
+async function soloTranscribe(l){
+ if(l.videoId)return runSolo(l);
+ let b=null;try{b=await getBlob(l.id)}catch(e){}
+ if(!b)return toast('This lesson’s file isn’t on this device any more.');
+ runSolo(l,{blob:b,name:l.mediaName});
+}
+async function soloLink(url){
+ const msg=m=>{$('fMsg').textContent=m;$('fMsg').hidden=false};
+ const vid=ytIdOf(url);if(!vid)return msg('Without the Echo server, links have to be YouTube videos.');
+ let title='YouTube video';
+ try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+vid));if(r.ok)title=(await r.json()).title||title}catch(e){}
+ const lang=$('fLang').value;S.set.lang=lang;
+ const l={id:'l'+Date.now().toString(36),title:$('fTitle').value.trim()||title,lang,kind:'media',cues:[],pos:0,url,videoId:vid,video:false,capt:null};
+ S.lessons.push(l);S.cur=l.id;save();
+ $('mImport').classList.remove('open');for(const id of['fLink','fTitle','fText','fMedia','fSubs'])$(id).value='';
+ await openLesson();
+ if(soloGem())runSolo(l);else toast('Add a Gemini API key in the study panel to transcribe it.');
+}
+function soloInit(){
+ if(API||!soloOK())return;
+ EchoGemini.key=localStorage.getItem(GK)||'';
+ // transcriptions run in the page: one cut short by closing the page has to be started again
+ for(const l of S.lessons)if(l.job?.solo&&!soloJobs[l.id]&&!['done','error'].includes(l.job.state))l.job={state:'error',error:'The transcription stopped when the page closed. Tap Transcribe to start again.'};
+ save();
+ $('fLinkRow').hidden=false;$('fDl').hidden=true;$('fLinkLabel').firstChild.textContent='YouTube link';
+ $('fLinkHint').textContent='Gemini transcribes the video straight from YouTube (needs your Gemini key). YouTube lessons stream, so they need the internet.';
+ setupTx();pickAI();renderGemini();renderLbar();
+}
 
 async function translateLine(){
  const l=L(),c=l.cues[idx],b=$('bTr');b.disabled=true;b.textContent='Translating…';
@@ -1162,12 +1251,12 @@ $('bImport').onclick=openImport;
 $('fCancel').onclick=()=>$('mImport').classList.remove('open');
 $('fCreate').onclick=async()=>{
  const msg=m=>{$('fMsg').textContent=m;$('fMsg').hidden=false};
- const link=API?$('fLink').value.trim():'';
- if(link)return importLink(link);
+ const link=API||soloOK()?$('fLink').value.trim():'';
+ if(link)return API?importLink(link):soloLink(link);
  const mf=$('fMedia').files[0],sf=$('fSubs').files[0];let txt=$('fText').value;
  if(sf)try{txt=await sf.text()}catch(e){return msg('That subtitle file couldn’t be read.')}
  const timed=/-->/.test(txt);
- const wh=!!(mf&&!timed&&API?.whisper&&$('fWh').checked);
+ const wh=!!(mf&&!timed&&canTx()&&$('fWh').checked);
  let cues=wh?[]:timed?parseSubs(txt):splitText(txt);
  if(!cues.length&&!wh)return msg(API?'Add a link, a media file to transcribe, or a transcript.':'Add a transcript: paste text or choose a subtitle file.');
  if(timed&&$('fJoin').checked)cues=joinCues(cues);
@@ -1185,7 +1274,7 @@ $('fCreate').onclick=async()=>{
   S.lessons.push(l);S.cur=l.id;save();
   $('mImport').classList.remove('open');for(const id of['fLink','fTitle','fText','fMedia','fSubs'])$(id).value='';
   await openLesson();
-  if(wh)startJob(l,{mediaId:l.mediaId,transcribe:true});
+  if(wh)API?startJob(l,{mediaId:l.mediaId,transcribe:true}):runSolo(l,{blob:mf,name:mf.name});
   if(tap){const go2=()=>startSync();if(media.readyState>=1)go2();else media.addEventListener('loadedmetadata',go2,{once:true});toast('Tap Mark as each line begins.')}
  }finally{$('fCreate').disabled=false;$('fCreate').textContent='Create lesson'}
 };
@@ -1219,21 +1308,23 @@ function useStatus(s,offline){
  if(!offline){checkDevice().then(keepOffline);autoTranslate()}
 }
 function loadStatus(){
- return fetch('/api/status',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(s=>{
-  if(!s?.ok)return;
+ return fetch('api/status',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(s=>{
+  // no Echo server here (e.g. GitHub Pages): Gemini from this browser
+  if(!s?.ok){soloInit();return}
   try{localStorage.setItem(SK,JSON.stringify(s))}catch(e){}
   useStatus(s,false);
  }).catch(()=>{
   let s=null;try{s=JSON.parse(localStorage.getItem(SK))}catch(e){}
   if(s?.ok&&!API)useStatus(s,true);
   else if(API&&!API.offline){API.offline=true;renderLbar()}
+  else if(!API)soloInit();
  });
 }
 loadStatus();
 addEventListener('online',()=>{loadStatus();toast('Back online.')});
 addEventListener('offline',()=>{if(API){API.offline=true;renderLbar()}toast('You’re offline. Lessons on this device still play; explanations need the internet.')});
 // the app shell and saved media, for offline use and "Add to Home Screen" (not inside the claude.ai artifact)
-if('serviceWorker' in navigator&&window.isSecureContext&&!window.claude&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('/sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext&&!window.claude&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 cap('sample').then(s=>{claudeSample=s;pickAI()});
 cap('dictation').then(d=>{dict=d;if(d)wireDict();renderStudy()});
 }

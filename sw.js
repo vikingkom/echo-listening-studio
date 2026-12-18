@@ -3,8 +3,10 @@
 // - /media/…: from the "echo-media" cache when the page saved it there (with byte ranges, which audio
 //   and video players ask for), else from the network.
 // - /api/…: always the network; the page handles being offline.
-const SHELL = 'echo-shell-v1', MEDIA = 'echo-media', FONTS = 'echo-fonts';
-const SHELL_FILES = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
+// Paths are relative to where Echo is served: "/" on the Echo server, "/<repo>/" on GitHub Pages.
+const SHELL = 'echo-shell-v2', MEDIA = 'echo-media', FONTS = 'echo-fonts';
+const ROOT = new URL('./', self.location).pathname;
+const SHELL_FILES = ['', 'manifest.webmanifest', 'gemini.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map(f => ROOT + f);
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
@@ -36,10 +38,10 @@ async function shell(req) {
   const c = await caches.open(SHELL), page = req.mode === 'navigate';
   try {
     const r = await fetch(req);
-    if (r.ok && r.type === 'basic') c.put(page ? '/' : req, r.clone());
+    if (r.ok && r.type === 'basic') c.put(page ? ROOT : req, r.clone());
     return r;
   } catch (err) {
-    const hit = await c.match(page ? '/' : req);
+    const hit = await c.match(page ? ROOT : req);
     if (hit) return hit;
     throw err;
   }
@@ -58,7 +60,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(req.url);
   if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') return e.respondWith(fonts(req));
   if (u.origin !== self.location.origin) return;
-  if (u.pathname.startsWith('/media/')) return e.respondWith(mediaResponse(req));
-  if (u.pathname.startsWith('/api/')) return;
+  if (u.pathname.startsWith(ROOT + 'media/')) return e.respondWith(mediaResponse(req));
+  if (u.pathname.startsWith(ROOT + 'api/')) return;
   e.respondWith(shell(req));
 });
