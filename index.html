@@ -75,6 +75,15 @@ a.btnlink:hover{background:var(--bg)}
 #sTr{font-size:17px;color:var(--mute)}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .panel{background:var(--soft);border-radius:14px;padding:16px;display:grid;gap:10px}
+#more{border-top:1px solid var(--line);padding-top:6px}
+#more>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;min-height:44px;font-weight:600;color:var(--mute)}
+#more>summary::-webkit-details-marker{display:none}
+#more>summary::before{content:'';width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s;margin:0 4px}
+#more[open]>summary::before{transform:rotate(45deg)}
+#more>summary .hint{font-weight:400}
+.morebody{display:grid;gap:12px;padding-top:6px}
+.morebody .panel{padding:12px 14px}
+.morebody h3{font-size:18px}
 #sEx{white-space:pre-wrap;font-size:16px}
 .wh{display:flex;gap:10px;align-items:center;justify-content:space-between}
 .wh h3{font-size:28px}
@@ -180,9 +189,13 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
   <div id="sLine"></div>
   <div id="sTr"></div>
   <div id="word" class="panel" hidden></div>
-  <div class="btns" id="aiBtns"><button id="bTr">Translate</button><button id="bEx">Explain</button><button id="bAll">Translate all lines</button><button id="bEdit">Edit line</button></div>
+  <div class="btns" id="aiBtns"><button id="bEx" class="pri">Explain this line</button></div>
   <p class="hint" id="aiHint" hidden>Translations, explanations and word meanings use Gemini. <button class="linkish" id="bKeyHint">Add your Gemini API key</button> in Settings.</p>
   <div id="sEx" class="panel" hidden></div>
+  <details id="more">
+  <summary>More <span class="hint">practice, retranslate, edit</span></summary>
+  <div class="morebody">
+  <div class="btns"><button id="bTr">Translate</button><button id="bAll">Translate all lines</button><button id="bEdit">Edit line</button></div>
   <div id="edit" class="panel" hidden>
    <h3>Edit line</h3>
    <div class="ef">
@@ -207,6 +220,8 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
    <div class="row2"><input id="dIn" placeholder="Type the line you heard" aria-label="Type the line you heard" autocomplete="off"><button id="bChk">Check</button></div>
    <div id="dOut"></div>
   </div>
+  </div>
+  </details>
  </section>
 </main>
 
@@ -434,6 +449,7 @@ function renderStudy(){
 }
 function openEdit(){
  const l=L(),c=l?.cues[idx];if(!c)return;
+ $('more').open=true;
  $('edit').hidden=false;$('eText').value=c.text;$('eTr').value=c.tr||'';
  const m=l.kind==='media';$('eTimes').hidden=!m;
  if(m){$('eStart').value=c.start.toFixed(2);$('eEnd').value=c.end.toFixed(2)}
@@ -639,6 +655,8 @@ function pickAI(){
  $('gkBar').hidden=hasKey();
  renderStudy();renderLbar();fillLangs();autoTranslate();
 }
+$('more').open=!!S.set.moreOpen;
+$('more').addEventListener('toggle',()=>{S.set.moreOpen=$('more').open;save()});
 $('aiModel').onchange=()=>{S.set.gemModel=$('aiModel').value;save()};
 function syncTL(){for(const [c,k,id] of [['tl','showTL','setTL'],['times','showTimes','setTimes']]){document.body.classList.toggle(c,!!S.set[k]);$(id).checked=!!S.set[k]}}
 $('setTL').onchange=()=>{S.set.showTL=$('setTL').checked;save();syncTL();drawTL()};
