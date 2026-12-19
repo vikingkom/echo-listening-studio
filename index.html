@@ -62,6 +62,7 @@ a.btnlink:hover{background:var(--bg)}
 .hide .row:not(.peek) .s{filter:blur(7px);user-select:none}
 .w{border-radius:4px;cursor:pointer}
 .w:hover{background:color-mix(in srgb,var(--hot) 24%,transparent)}
+.w.spk{background:color-mix(in srgb,var(--hot) 32%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--hot) 32%,transparent)}
 .w.saved{text-decoration:underline 2px var(--hot);text-underline-offset:5px}
 .empty{padding:40px 12px;display:grid;gap:14px;justify-items:start;max-width:520px}
 .empty h2{font-size:32px}
@@ -335,9 +336,20 @@ function segWords(text,lang){
  try{if(Intl.Segmenter)return [...new Intl.Segmenter(lang,{granularity:'word'}).segment(text)].map(s=>({t:s.segment,w:s.isWordLike}))}catch(e){}
  return text.split(/(\s+|[.,!?;:¡¿"“”«»()…—–-]+)/).filter(Boolean).map(t=>({t,w:/[\p{L}\p{N}]/u.test(t)}));
 }
-function words(text,lang){
+// where each timed word starts in the line's text (-1 when it can't be found)
+function wordOffsets(text,ws){let from=0;return ws.map(w=>{const i=w[0]?text.indexOf(w[0],from):-1;if(i<0)return -1;from=i+w[0].length;return i})}
+// times for each word of a line: Gemini's own, or spread over the line by length when there are none
+function wordTimes(c){
+ if(!c||typeof c.start!=='number'||!(c.end>c.start))return null;
+ if(c.ws?.length){const offs=wordOffsets(c.text,c.ws);if(offs.filter(o=>o>=0).length>=c.ws.length*0.8)return c.ws.map((w,k)=>({o:offs[k],t:w[1]})).filter(x=>x.o>=0)}
+ return null;
+}
+function words(text,lang,c){
  const saved=new Set(S.vocab.filter(v=>v.lang===lang).map(v=>v.word.toLowerCase()));
- return segWords(text,lang).map(p=>p.w?`<span class="w${saved.has(p.t.toLowerCase())?' saved':''}" data-w="${esc(p.t)}">${esc(p.t)}</span>`:esc(p.t)).join('');
+ const wt=c?wordTimes(c):null,n=text.length||1;let pos=0,k=-1;
+ return segWords(text,lang).map(p=>{const at=pos;pos+=p.t.length;if(!p.w)return esc(p.t);
+  let t='';if(c&&typeof c.start==='number'&&c.end>c.start){if(wt){while(k+1<wt.length&&wt[k+1].o<=at)k++;if(k>=0)t=wt[k].t}else t=+(c.start+(c.end-c.start)*at/n).toFixed(2)}
+  return `<span class="w${saved.has(p.t.toLowerCase())?' saved':''}" data-w="${esc(p.t)}"${t!==''?` data-t="${t}"`:''}>${esc(p.t)}</span>`}).join('');
 }
 
 // rendering
@@ -351,7 +363,7 @@ function renderTx(){
  document.body.classList.toggle('hide',!!S.set.hide);
  if(!l){tx.innerHTML=`<div class="empty"><h2>Start a lesson</h2><p style="margin:0">Bring an episode, a video clip or any text in the language you’re learning. Echo splits it into lines you can loop, shadow and look up word by word.</p><div class="btns"><button class="pri" id="eImp">New lesson</button>${S.demoGone?'<button id="eDemo">Restore the sample lesson</button>':''}</div></div>`;return}
  if(!l.cues.length){tx.innerHTML=`<div class="empty"><h2>${l.job?'Working on the transcript':'No transcript yet'}</h2><p class="hint" style="margin:0">${l.job?'The lines appear here as soon as they’re ready. You can already play the audio.':'Use Transcribe above to make one with Gemini.'}</p></div>`;return}
- tx.innerHTML=l.cues.map((c,i)=>`<div class="row${i===idx?' on':''}" data-i="${i}"><div class="t">${l.kind==='media'?fmt(c.start):i+1}</div><div>${c.who?`<div class="who">${esc(c.who)}</div>`:''}<div class="s" lang="${esc(l.lang)}">${words(c.text,l.lang)}</div></div></div>`).join('');
+ tx.innerHTML=l.cues.map((c,i)=>`<div class="row${i===idx?' on':''}" data-i="${i}"><div class="t">${l.kind==='media'?fmt(c.start):i+1}</div><div>${c.who?`<div class="who">${esc(c.who)}</div>`:''}<div class="s" lang="${esc(l.lang)}">${words(c.text,l.lang,l.kind==='media'?c:null)}</div></div></div>`).join('');
 }
 function total(){const l=L();if(!l||!l.cues.length)return 1;return l.kind==='media'?(isFinite(media.duration)&&media.duration>0?media.duration:l.cues.at(-1).end||1):l.cues.length}
 function drawTL(){
@@ -461,8 +473,19 @@ function togglePlay(){
  if(l.kind==='media'){if(!media.src)return toast('Choose this lesson’s media file first.');if(media.paused){media.play().catch(()=>toast('Playback was blocked. Press play again.'))}else media.pause()}
  else{if(playing)stopSpeech();else speakFrom(pendNext&&idx<l.cues.length-1?idx+1:idx)}
 }
+// the word being spoken, in the current line
+let spk=null;
+function markWord(){
+ const l=L(),row=l?.kind==='media'&&$('tx').querySelector('.row.on');let el=null;
+ if(row&&media.currentTime>=(l.cues[idx]?.start??1e9)-0.05){const t=media.currentTime;for(const w of row.querySelectorAll('.w[data-t]')){if(+w.dataset.t<=t+0.03)el=w;else break}}
+ const key=el?el.dataset.t:null;
+ if(spk&&spk.key===key&&spk.row===row)return;
+ $('tx').querySelectorAll('.w.spk').forEach(w=>w.classList.remove('spk'));
+ if(el)row.querySelectorAll(`.w[data-t="${key}"]`).forEach(w=>w.classList.add('spk'));
+ spk={key,row};
+}
 function tick(){
- const l=L();if(!playing||!l||l.kind!=='media')return;
+ const l=L();if(!playing||!l||l.kind!=='media'){markWord();return}
  {
   const t=media.currentTime,c=l.cues,cc=c[idx];
   // reached the end of the line, or jumped past it since the last frame
@@ -474,7 +497,7 @@ function tick(){
   }
   if(!S.set.loop){const j=c.findIndex(x=>t>=x.start&&t<x.end);if(j>=0&&j!==idx)setIdx(j)}
  }
- updHead();requestAnimationFrame(tick);
+ updHead();markWord();requestAnimationFrame(tick);
 }
 let lastT=null;
 function bindEv(t){
@@ -552,7 +575,7 @@ function joinCues(cs){
  const out=[];let cur=null;
  for(let k=0;k<cs.length;k++){
   const c=cs[k],nx=cs[k+1];
-  if(!cur)cur={...c};else{cur.text+=' '+c.text;cur.end=c.end}
+  if(!cur)cur={...c,ws:c.ws?[...c.ws]:undefined};else{cur.text+=' '+c.text;cur.end=c.end;if(cur.ws&&c.ws)cur.ws.push(...c.ws);else delete cur.ws}
   const t=cur.text.trim();
   const ends=/[.!?…。！？]["'”»)]*$/.test(t)&&!/(^|\s)\d{1,2}\.$/.test(t)&&!/(^|\s)(z\.\s?B|d\.\s?h|u\.\s?a|bzw|usw|ca|Nr|Dr|Mr|Mrs|Ms|St|etc|vs|z\.B|e\.g|i\.e)\.$/i.test(t);
   const gap=nx?nx.start-c.end:99;
@@ -572,6 +595,12 @@ function splitInside(cues){
   // keep very short pieces ("Ja.") with a neighbour
   for(let i=parts.length-1;i>0;i--)if(parts[i].length<8||parts[i-1].length<8){parts[i-1]+=' '+parts[i];parts.splice(i,1)}
   if(parts.length<2||typeof c.start!=='number'){out.push(c);continue}
+  if(c.ws){
+   const offs=wordOffsets(c.text,c.ws);let from=0;
+   const pcs=parts.map(p=>{const a=c.text.indexOf(p,from),b=a+p.length;from=b;return {...c,text:p,ws:c.ws.filter((w,k)=>offs[k]>=a&&offs[k]<b)}});
+   if(pcs.every(x=>x.ws.length)){pcs.forEach((x,i)=>{x.start=x.ws[0][1];x.end=i===pcs.length-1?c.end:pcs[i+1].ws[0][1];if(i===0)x.start=c.start});out.push(...pcs);continue}
+   delete c.ws;
+  }
   const n=parts.reduce((a,p)=>a+p.length,0);let t=c.start;
   parts.forEach((p,i)=>{const d=(c.end-c.start)*p.length/n;out.push({...c,text:p,start:+t.toFixed(3),end:+(i===parts.length-1?c.end:t+d).toFixed(3)});t+=d});
  }
@@ -804,7 +833,7 @@ $('eNowS').onclick=()=>$('eStart').value=media.currentTime.toFixed(2);
 $('eNowE').onclick=()=>$('eEnd').value=media.currentTime.toFixed(2);
 $('eSave').onclick=()=>{
  const l=L(),c=l.cues[idx],t=$('eText').value.trim();if(!t)return toast('A line needs some text.');
- if(t!==c.text){c.text=t;delete c.ex}c.tr=$('eTr').value.trim();
+ if(t!==c.text){c.text=t;delete c.ex;delete c.ws}c.tr=$('eTr').value.trim();
  if(l.kind==='media'){const s=+$('eStart').value,e=+$('eEnd').value;if(!(e>s))return toast('The end must come after the start.');c.start=s;c.end=e;l.cues.sort((a,b)=>a.start-b.start);idx=l.cues.indexOf(c)}
  save();renderTx();drawTL();renderStudy();follow();toast('Line saved.');
 };

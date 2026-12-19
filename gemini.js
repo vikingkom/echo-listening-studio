@@ -135,12 +135,12 @@
   const ABBR = /(^|\s)(\d{1,2}|z\.\s?B|d\.\s?h|u\.\s?a|bzw|usw|ca|Nr|Dr|Mr|Mrs|Ms|St|etc|vs|e\.g|i\.e|Sr|Sra|Hr|Fr)\.$/i;
   function tokensToCues(tk) {
     const out = []; let cur = null;
-    const push = () => { if (cur) { const text = cur.text.replace(/\s+/g, ' ').trim(); if (text) out.push({ start: +cur.start.toFixed(2), end: +cur.end.toFixed(2), text }); } cur = null; };
+    const push = () => { if (cur) { const text = cur.text.replace(/\s+/g, ' ').trim(); if (text) out.push({ start: +cur.start.toFixed(2), end: +cur.end.toFixed(2), text, ws: cur.ws }); } cur = null; };
     for (let i = 0; i < tk.length; i++) {
       const t = tk[i];
       if (cur && t.t0 - cur.end > 1.5) push();
-      if (!cur) cur = { start: t.t0, end: t.t1, text: '' };
-      cur.text += t.s; cur.end = Math.max(cur.end, t.t1);
+      if (!cur) cur = { start: t.t0, end: t.t1, text: '', ws: [] };
+      cur.text += t.s; cur.ws.push([t.s.trim(), +t.t0.toFixed(2), +t.t1.toFixed(2)]); cur.end = Math.max(cur.end, t.t1);
       const s = cur.text.trim(), d = cur.end - cur.start;
       if ((/[.!?…。！？]["'”»)]*$/.test(s) && !ABBR.test(s)) || (d > 18 && /[,;:]$/.test(s)) || d > 30) push();
     }
