@@ -1,7 +1,6 @@
 node_modules/
 data/
 tools/
-deepl.key
-gemini.key
+*.key
 *.srt
 .claude/settings.local.json

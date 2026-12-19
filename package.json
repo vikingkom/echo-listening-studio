@@ -1,11 +1,10 @@
 {
   "name": "echo-listening-studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Language-learning listening and shadowing app: line-by-line player, YouTube/link import, local Whisper/Parakeet or Gemini transcription.",
+  "description": "Language-learning listening and shadowing app that runs in the browser, with Gemini for transcription, translations and explanations.",
   "scripts": {
-    "start": "node --watch server.js",
-    "serve": "node server.js"
+    "start": "node serve.js"
   },
   "engines": {
     "node": ">=20"
