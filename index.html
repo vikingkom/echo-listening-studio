@@ -11,7 +11,6 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Echo">
-<meta name="claude:search" content="A language-learning listening and shadowing player. Load audio or video with a transcript or subtitles, then play it line by line with loop, auto-pause, speed control and a hidden-text mode. Tap words for meanings, ask Claude to translate or explain lines, speak lines back for a score, and keep a saved word list. Run with its local server, it also imports YouTube links and transcribes audio with Whisper. Similar to transcript-based listening apps for language learners.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
@@ -165,26 +164,25 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
  <button id="bImport" class="pri">New lesson</button>
  <button id="bWords">Words <span id="wc">0</span></button>
  <button id="bDel" aria-label="Delete this lesson" title="Delete this lesson">Delete</button>
+ <button id="bSet" aria-label="Settings" title="Settings">Settings</button>
 </header>
 
 <main>
  <section id="stage">
   <video id="media" playsinline preload="metadata"></video>
   <div id="ytBox" hidden><div id="yt"></div></div>
-  <div id="gkBar" class="note" hidden><div class="grow"><b>Add your Gemini API key</b><br><span class="hint">It transcribes your files and YouTube videos, and answers word meanings, explanations and translations. Get one free at aistudio.google.com.</span></div><button class="pri" data-a="gemini">Add key</button></div>
+  <div id="gkBar" class="note" hidden><div class="grow"><b>Add your Gemini API key</b><br><span class="hint">It transcribes your files and YouTube videos, and answers word meanings, explanations and translations. Get one free at aistudio.google.com.</span></div><button class="pri" id="bKeyBar">Add key</button></div>
   <div id="lbar" class="note" hidden></div>
   <div id="reattach" hidden><span id="raMsg"></span><button id="bRa">Choose file</button><input id="fRa" type="file" accept="audio/*,video/*" hidden></div>
   <div id="tx" aria-label="Transcript"></div>
  </section>
  <section id="study" aria-label="Study panel">
   <div class="sheetbar mob"><h3>Study</h3><button id="bStudyX">Close</button></div>
-  <div id="sMeta"><span id="sPos"></span><label class="hint">Explain in <select id="native" aria-label="Explanation language"></select></label><label class="hint" id="aiPick" hidden>AI <select id="aiModel" aria-label="AI model"></select></label></div>
+  <div id="sMeta"><span id="sPos"></span><label class="hint">Explain in <select id="native" aria-label="Explanation language"></select></label></div>
   <div id="sLine"></div>
   <div id="sTr"></div>
   <div class="btns" id="aiBtns"><button id="bTr">Translate</button><button id="bEx">Explain</button><button id="bAll">Translate all lines</button><button id="bEdit">Edit line</button></div>
-  <p class="hint" id="dlInfo" style="margin:0" hidden></p>
-  <p class="hint" id="gmInfo" style="margin:0" hidden></p>
-  <p class="hint" id="aiHint" hidden>Translations, explanations and word lookups need an AI: Claude, Gemini (add an API key) or a local AI (Ollama). None is available here.</p>
+  <p class="hint" id="aiHint" hidden>Translations, explanations and word meanings use Gemini. <button class="linkish" id="bKeyHint">Add your Gemini API key</button> in Settings.</p>
   <div id="sEx" class="panel" hidden></div>
   <div id="edit" class="panel" hidden>
    <h3>Edit line</h3>
@@ -239,17 +237,10 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
 <div class="modal" id="mImport" role="dialog" aria-modal="true" aria-labelledby="impH">
  <div class="card">
   <h2 id="impH">New lesson</h2>
-  <p class="hint" style="margin:0">Add audio or video with its subtitles (.srt or .vtt), or with plain text you sync by tapping. Text alone is read aloud line by line.</p>
-  <div id="fLinkRow" hidden>
-   <label id="fLinkLabel">YouTube or web link<input id="fLink" type="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…"></label>
-   <fieldset id="fDl" class="panel" style="padding:10px 12px;margin:8px 0 0;border:0">
-    <legend class="hint" style="padding:0">Play it from</legend>
-    <label class="radio"><input type="radio" name="dl" value="" checked> Stream from YouTube (nothing is downloaded)</label>
-    <label class="radio"><input type="radio" name="dl" value="audio"> Download audio only (small, works offline)</label>
-    <label class="radio"><input type="radio" name="dl" value="video"> Download video with audio (up to 1080p, larger)</label>
-    <span class="hint">Links that aren’t YouTube are always downloaded: streaming turns into audio only.</span>
-   </fieldset>
-   <p class="hint" style="margin:6px 0 0" id="fLinkHint">Echo uses the video’s captions when it has them; otherwise it transcribes the audio (Gemini reads YouTube videos without downloading them). Downloading from YouTube (for offline use or to transcribe) isn’t allowed by YouTube’s Terms of Service — keep it to your own study.</p>
+  <p class="hint" style="margin:0">Paste a YouTube link, or add audio or video: Gemini transcribes it. You can also add subtitles (.srt or .vtt) or plain text. Text alone is read aloud line by line.</p>
+  <div id="fLinkRow">
+   <label>YouTube link (optional)<input id="fLink" type="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…"></label>
+   <p class="hint" style="margin:6px 0 0">Gemini transcribes the video straight from YouTube. YouTube lessons stream, so they need the internet.</p>
   </div>
   <div class="two">
    <label>Title<input id="fTitle" placeholder="Podcast episode 12"></label>
@@ -259,11 +250,10 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
   <label>Subtitle file (optional)<input id="fSubs" type="file" accept=".srt,.vtt,.txt,text/plain,text/vtt"></label>
   <label>Or paste the transcript or subtitles<textarea id="fText" placeholder="One sentence per line works best. &quot;Name: line&quot; marks a speaker."></textarea></label>
   <label class="radio"><input type="checkbox" id="fJoin" checked> Join subtitle fragments into whole sentences</label>
-  <label id="fEngRow" hidden>Transcribe with<select id="fEng"><option value="local">This computer (Parakeet / Whisper)</option><option value="gemini">Gemini (Google’s servers)</option></select></label>
   <div id="fTiming" class="panel" style="padding:12px">
    <span class="hint">If the media has no subtitle file:</span>
-   <label class="radio" id="fWhRow" hidden><input type="radio" name="tm" id="fWh"> Transcribe the audio (no transcript needed)</label>
-   <label class="radio"><input type="radio" name="tm" id="fTap" checked> Sync pasted text by tapping as each line starts</label>
+   <label class="radio" id="fWhRow"><input type="radio" name="tm" id="fWh" checked> Transcribe it with Gemini (no transcript needed)</label>
+   <label class="radio"><input type="radio" name="tm" id="fTap"> Sync pasted text by tapping as each line starts</label>
    <label class="radio"><input type="radio" name="tm" id="fEven"> Spread lines evenly (fix later with Edit line)</label>
   </div>
   <p id="fMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
@@ -271,23 +261,15 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
  </div>
 </div>
 
-<div class="modal" id="mDeepl" role="dialog" aria-modal="true" aria-labelledby="dkH">
- <div class="card">
-  <h2 id="dkH">DeepL for translations</h2>
-  <p class="hint" style="margin:0">Paste your DeepL API key. You’ll find it in your DeepL account under API Keys. Echo checks it with DeepL, then keeps it on this computer only, in the file <code>deepl.key</code> next to <code>server.js</code>. Translate and Translate all lines then use DeepL. Explain and word lookups keep using the AI.</p>
-  <label>DeepL API key<input id="dkKey" type="password" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx"></label>
-  <p id="dkMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
-  <div class="btns"><button id="dkSave" class="pri">Check and save</button><button id="dkRemove" hidden>Remove key</button><button id="dkCancel">Cancel</button></div>
- </div>
-</div>
-
 <div class="modal" id="mGemini" role="dialog" aria-modal="true" aria-labelledby="gkH">
  <div class="card">
-  <h2 id="gkH">Gemini</h2>
-  <p class="hint" style="margin:0" id="gkTxt">Paste a Gemini API key from Google AI Studio (aistudio.google.com, under Get API key). Echo checks it with Google, then keeps it on the Echo server only, in <code>data/gemini.key</code>. Gemini then transcribes audio and YouTube videos, and answers explanations, word lookups and translations (DeepL still translates when it’s set up).</p>
+  <div class="wh"><h2 id="gkH">Settings</h2><button id="gkCancel">Close</button></div>
+  <p class="hint" style="margin:0">Echo uses Google’s Gemini for transcribing, translations, explanations and word meanings. Get a key at aistudio.google.com (Get API key); a key from a project without billing uses the free tier. The key is checked with Google, then kept in this browser only and sent nowhere but Google.</p>
+  <p id="gkState" style="margin:0"></p>
   <label>Gemini API key<input id="gkKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key"></label>
   <p id="gkMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
-  <div class="btns"><button id="gkSave" class="pri">Check and save</button><button id="gkRemove" hidden>Remove key</button><button id="gkCancel">Cancel</button></div>
+  <div class="btns"><button id="gkSave" class="pri">Check and save key</button><button id="gkRemove" hidden>Remove key</button></div>
+  <label>Model for translations, explanations and word meanings<select id="aiModel"><option value="gemini-flash-lite-latest">Gemini Flash-Lite (fast)</option><option value="gemini-flash-latest">Gemini Flash (more careful, slower)</option></select></label>
  </div>
 </div>
 
@@ -356,15 +338,12 @@ async function delBlob(id){delete memBlobs[id];try{const db=await idb();db.trans
 let tT;
 function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,Math.max(3800,m.length*60))}
 
-// capabilities
-let tts=null,sample=null,dict=null;
-const cap=n=>{try{return window.claude?.use?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
+let sample=null,dict=null; // sample: Gemini, once a key is set; dict: the browser's speech recognition
 
 // player state
 const vel=$('media');
 let media=vel; // the active player: the <video> element, or the YouTube adapter below
 let idx=0,playing=false,guard=-1,tok=0,pendNext=false,blobUrl=null,sync=null;
-let API=null; // status of the local Echo server, when the page is served by it
 
 // YouTube's embedded player, wrapped to look like a media element (currentTime, paused, play(), events…)
 let ytReady=null;
@@ -430,7 +409,7 @@ function renderTx(){
  const l=L(),tx=$('tx');
  document.body.classList.toggle('hide',!!S.set.hide);
  if(!l){tx.innerHTML=`<div class="empty"><h2>Start a lesson</h2><p style="margin:0">Bring an episode, a video clip or any text in the language you’re learning. Echo splits it into lines you can loop, shadow and look up word by word.</p><div class="btns"><button class="pri" id="eImp">New lesson</button>${S.demoGone?'<button id="eDemo">Restore the sample lesson</button>':''}</div></div>`;return}
- if(!l.cues.length){tx.innerHTML=`<div class="empty"><h2>${l.job?'Working on the transcript':'No transcript yet'}</h2><p class="hint" style="margin:0">${l.job?'The lines appear here as soon as they’re ready. You can already play the audio.':'Use Transcribe with Whisper above to make one from the audio.'}</p></div>`;return}
+ if(!l.cues.length){tx.innerHTML=`<div class="empty"><h2>${l.job?'Working on the transcript':'No transcript yet'}</h2><p class="hint" style="margin:0">${l.job?'The lines appear here as soon as they’re ready. You can already play the audio.':'Use Transcribe above to make one with Gemini.'}</p></div>`;return}
  tx.innerHTML=l.cues.map((c,i)=>`<div class="row${i===idx?' on':''}" data-i="${i}"><div class="t">${l.kind==='media'?fmt(c.start):i+1}</div><div>${c.who?`<div class="who">${esc(c.who)}</div>`:''}<div class="s" lang="${esc(l.lang)}">${words(c.text,l.lang)}</div>${S.set.showTr&&c.tr?`<div class="tr">${esc(c.tr)}</div>`:''}</div></div>`).join('');
 }
 function total(){const l=L();if(!l||!l.cues.length)return 1;return l.kind==='media'?(isFinite(media.duration)&&media.duration>0?media.duration:l.cues.at(-1).end||1):l.cues.length}
@@ -475,7 +454,7 @@ function renderStudy(){
  $('sPos').textContent=`Line ${idx+1} of ${l.cues.length}${c.who?' · '+c.who:''} · ${langName(l.lang)}`;
  $('sLine').innerHTML=words(c.text,l.lang);$('sLine').lang=l.lang;
  $('sTr').textContent=c.tr||'';
- $('bEx').hidden=!sample;$('bTr').hidden=$('bAll').hidden=!(sample||deeplOn());
+ $('bEx').hidden=$('bTr').hidden=$('bAll').hidden=!sample;
  $('bTr').textContent=c.tr?'Translate again':'Translate';trButton();
  $('aiHint').hidden=!!sample;
  const ex=$('sEx');ex.hidden=!c.ex;ex.textContent=c.ex||'';
@@ -483,7 +462,7 @@ function renderStudy(){
  $('shOut').innerHTML='';$('shLive').textContent='';
  $('dIn').value='';$('dOut').innerHTML='';
  $('bMic').hidden=!dict;
- $('shHint').textContent=dict?'Play the line, then say it back. Echo scores the words it heard.':'Speech scoring works in Chrome or the Claude desktop app. Say the line aloud after it plays, or use the writing drill below.';
+ $('shHint').textContent=dict?'Play the line, then say it back. Echo scores the words it heard.':'Speech scoring needs a browser with speech recognition, such as Chrome or Safari. Say the line aloud after it plays, or use the writing drill below.';
 }
 function openEdit(){
  const l=L(),c=l?.cues[idx];if(!c)return;
@@ -494,19 +473,11 @@ function openEdit(){
 }
 
 // playback
-function stopSpeech(){tok++;try{tts?.stop()}catch(e){}try{window.speechSynthesis?.cancel()}catch(e){}if(L()?.kind!=='media'){playing=false;setPlayIcon()}}
+function stopSpeech(){tok++;try{window.speechSynthesis?.cancel()}catch(e){}if(L()?.kind!=='media'){playing=false;setPlayIcon()}}
 function stopAll(){stopSpeech();if(!media.paused)media.pause()}
-const VOICES=['airy','rounded','buttery','glassy'];
-function voiceFor(w){if(!w)return undefined;const n=[...new Set(L().cues.map(c=>c.who).filter(Boolean))];return VOICES[n.indexOf(w)%4]}
-async function say(text,who){
- const l=L(),rate=Math.max(.7,Math.min(1.5,S.set.rate));
- if(tts){
-  const o={language:l.lang,rate};const v=voiceFor(who);if(v)o.voice=v;
-  try{return await tts.speak(text,o)}
-  catch(e){if(!/not_granted|unavailable|unsupported/.test(e?.code||''))throw e;tts=null}
- }
- if(!(window.speechSynthesis&&window.SpeechSynthesisUtterance))throw {code:'no_voice'};
- // The browser's own voices: it only speaks a language it has a voice for, and otherwise "ends" at once in silence.
+async function say(text){
+ const l=L();
+// The browser's own voices: it only speaks a language it has a voice for, and otherwise "ends" at once in silence.
  if(!speechSynthesis.getVoices().length)await new Promise(r=>{speechSynthesis.addEventListener('voiceschanged',r,{once:true});setTimeout(r,1500)});
  const vs=speechSynthesis.getVoices(),lc=l.lang.toLowerCase(),base=lc.split('-')[0];
  const voice=vs.find(v=>v.lang.toLowerCase().replace('_','-')===lc)||vs.find(v=>v.lang.toLowerCase().split(/[-_]/)[0]===base);
@@ -522,7 +493,7 @@ async function say(text,who){
 }
 async function speakFrom(i){
  const l=L(),my=++tok;pendNext=false;setIdx(i);playing=true;setPlayIcon();
- try{await say(l.cues[i].text,l.cues[i].who)}
+ try{await say(l.cues[i].text)}
  catch(e){if(my===tok){playing=false;setPlayIcon();const c=e?.code||'';if(!/stop|interrupt|cancel/.test(c))toast(c==='no_voice_lang'?`This device has no ${langName(l.lang)} voice to read the lesson aloud. Add the lesson’s audio, or install a ${langName(l.lang)} voice (on Windows: Settings › Time & language › Speech).`:c==='silent'?'The browser didn’t produce any sound for this line. Add the lesson’s audio, or try another browser.':c==='no_voice'?'No voice is available in this browser.':c==='busy'?'Stop speaking first, then play.':'Couldn’t play the line'+(c?' ('+c+')':'')+'.')}return}
  if(my!==tok)return;
  if(S.set.loop){await wait(700);if(my===tok)speakFrom(i);return}
@@ -569,8 +540,7 @@ async function openLesson(){
  const l=L();idx=l?Math.min(l.pos||0,Math.max(0,l.cues.length-1)):0;
  vel.removeAttribute('src');vel.load();if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=null;
  yt.pause();media=vel;
- // a downloaded YouTube lesson plays its own file; otherwise YouTube streams it
- const isYT=!!(l&&l.kind==='media'&&l.videoId&&!l.mediaUrl);
+  const isYT=!!(l&&l.kind==='media'&&l.videoId);
  $('stage').classList.toggle('vid',!!(l&&l.kind==='media'&&l.video&&!isYT));$('ytBox').hidden=!isYT;$('reattach').hidden=true;
  populateSel();renderTx();drawTL();renderStudy();syncToggles();updTime();renderLbar();
  requestAnimationFrame(follow);
@@ -580,11 +550,6 @@ async function openLesson(){
   try{await yt.load(l.videoId,l.cues[idx]?.start||0)}catch(e){toast(e.message)}
   if(l!==L())return;
   yt.playbackRate=S.set.rate;drawTL();
- }else if(l?.kind==='media'&&l.mediaUrl){
-  vel.src=l.mediaUrl;vel.playbackRate=S.set.rate;
-  vel.addEventListener('loadedmetadata',()=>{if(l.cues[idx])vel.currentTime=l.cues[idx].start+0.001;drawTL()},{once:true});
-  vel.addEventListener('error',()=>{if(l===L())toast(!navigator.onLine&&!onDevice(l)?'This lesson’s audio isn’t on this device yet, and you’re offline.':'This lesson’s audio isn’t on the Echo server any more.')},{once:true});
-  setTimeout(keepOffline,0);
  }else if(l?.kind==='media'){
   let b=null;try{b=await getBlob(l.id)}catch(e){}
   if(l!==L())return;
@@ -605,189 +570,39 @@ function closeSheet(){document.body.classList.remove('sheet')}
 $('bStudy').onclick=()=>document.body.classList.toggle('sheet');
 $('bStudyX').onclick=closeSheet;
 
-// ---- lessons on this device (with the Echo server) ----
-// Each lesson's audio or video is copied into the "echo-media" cache; the service worker (sw.js) plays it
-// from there, so a lesson that's on the device works offline. Transcripts and translations are in localStorage.
-const MC='echo-media';
-const devOK=()=>!!(API&&!API.stale&&window.caches&&window.isSecureContext);
-const onDevice=l=>!!(l?.mediaUrl&&l.off?.url===l.mediaUrl);
-let saving=null;
-const mb=n=>n>=1e9?(n/1e9).toFixed(1)+' GB':Math.max(1,Math.round(n/1e6))+' MB';
-async function mediaCache(){return caches.open(MC)}
-async function storeMedia(url,blob){
- const c=await mediaCache();
- await c.put(url,new Response(blob,{headers:{'Content-Type':blob.type||'application/octet-stream','Content-Length':String(blob.size)}}));
- navigator.storage?.persist?.().catch(()=>{});
-}
-async function dropMedia(url){
- if(!url||!window.caches||S.lessons.some(x=>x.mediaUrl===url))return;
- try{await (await mediaCache()).delete(url)}catch(e){}
-}
-// one lesson at a time, while online: streamed straight into the cache, so a big video never sits in memory
-async function keepOffline(){
- if(saving||!devOK()||!navigator.onLine)return;
- const l=S.lessons.find(x=>x.mediaUrl&&!onDevice(x)&&x.offFail!==x.mediaUrl&&!(x.job&&!['done','error'].includes(x.job.state)));
- if(!l)return;
- const url=l.mediaUrl;saving={id:l.id,got:0,total:0};
- let last=0;const tick=()=>{if(Date.now()-last>400&&l===L()){last=Date.now();renderLbar()}};
- try{
-  const c=await mediaCache();let hit=await c.match(url);
-  if(!hit){
-   const r=await fetch(url,{cache:'no-store'});
-   if(!r.ok)throw new Error(r.status===404?'The file is no longer on the Echo server.':`The Echo server answered ${r.status}.`);
-   saving.total=+r.headers.get('Content-Length')||0;
-   const count=new TransformStream({transform(ch,ctl){saving.got+=ch.byteLength;tick();ctl.enqueue(ch)}});
-   await c.put(url,new Response(r.body.pipeThrough(count),{headers:{'Content-Type':r.headers.get('Content-Type')||'application/octet-stream',...(saving.total?{'Content-Length':String(saving.total)}:{})}}));
-   navigator.storage?.persist?.().catch(()=>{});
-   hit=await c.match(url);
-  }
-  if(l.mediaUrl===url){l.off={url,size:+hit?.headers.get('Content-Length')||saving.got||0};delete l.offFail;save()}
- }catch(e){
-  // a dropped connection: try again later; anything else (storage full, file gone): say so once
-  if(navigator.onLine&&!(e instanceof TypeError)){l.offFail=url;l.offErr=/quota/i.test(e.name+e.message)?'There’s not enough storage on this device.':e.message;save()}
- }
- saving=null;if(l===L())renderLbar();
- setTimeout(keepOffline,500);
-}
-// forget lessons whose saved media the browser cleared
-async function checkDevice(){
- if(!devOK())return;
- const c=await mediaCache();let ch=false;
- for(const l of S.lessons)if(l.off&&!(await c.match(l.off.url))){delete l.off;ch=true}
- if(ch){save();renderLbar()}
-}
-function devLine(l){
- if(!API||!l?.mediaUrl&&!l?.videoId)return '';
- if(!l.mediaUrl)return 'Streams from YouTube: needs the internet'+(API.ytdlp?'. Download audio to use it offline.':'');
- if(onDevice(l))return `<span class="dev">✓ On this device (${mb(l.off.size)}), plays offline</span>`;
- if(saving?.id===l.id)return `Saving to this device… ${saving.total?Math.round(100*saving.got/saving.total)+'%':mb(saving.got)}`;
- if(l.offFail===l.mediaUrl)return `<span style="color:var(--bad)">Couldn’t keep it on this device: ${esc(l.offErr||'')}</span> <button class="linkish" data-a="dev-retry">Try again</button>`;
- if(!devOK())return '';
- return navigator.onLine?'Waiting to save to this device…':'Not on this device yet: needs the internet';
-}
-
-// ---- offline: the page keeps the server's last status and says when something needs the internet ----
-const offMsg=()=>navigator.onLine?'Can’t reach the Echo server.':'You’re offline. This needs the internet.';
-const isNetErr=e=>!!e?.net||e instanceof TypeError||!navigator.onLine;
-
-// ---- local Echo server: link import, uploads and Whisper jobs ----
-async function api(p,opt){
- let r;try{r=await fetch(p,opt)}catch(e){throw Object.assign(new Error(offMsg()),{net:true})}
- let j=null;try{j=await r.json()}catch(e){}
- if(!r.ok)throw new Error(j?.error||`The Echo server answered ${r.status}.`);
- return j;
-}
-const postJSON=(p,o)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});
-// the chosen file also goes straight into this device's cache, so it isn't downloaded back
-async function upload(f){
- const u=await api('/api/upload?name='+encodeURIComponent(f.name),{method:'POST',body:f});
- if(devOK())try{await storeMedia(u.mediaUrl,f)}catch(e){}
- return u;
-}
+// ---- the lesson bar: transcription state and the Transcribe button ----
 function renderLbar(){
  const l=L(),b=$('lbar');
- if(API?.stale){b.hidden=false;b.innerHTML='<div class="grow"><b style="color:var(--bad)">The Echo server is out of date.</b><br><span class="hint">It was started before Echo was last updated, so downloads, fast transcription and the local AI won’t work. In its window press Ctrl+C, run <code>npm start</code> again, then reload this page.</span></div>';return}
- const solo=!API&&soloOK();
- if(!(API||solo)||!l||l.kind!=='media'||!(l.videoId||l.mediaId||l.url||(solo&&l.mediaName))){b.hidden=true;return}
+ if(!l||l.kind!=='media'||!(l.videoId||l.mediaName)){b.hidden=true;return}
  const j=l.job;let h;
  if(j&&!['done','error'].includes(j.state)){
-  const live=j.state==='transcribing'&&j.live&&l.cues.length?` · ${l.cues.length} lines so far, you can start listening`:'';
-  h=`<div class="grow"><b>${esc(j.label||'Working')}…</b> ${j.progress?esc(j.progress)+'%':''}${esc(live)}<div class="bar"><i style="width:${Math.max(2,+j.progress||0)}%"></i></div>${j.state==='transcribing'?'<div class="hint" style="margin-top:6px">Lines appear as they’re ready.</div>':''}</div><button data-a="cancel">Cancel</button>`;
+  const live=j.live&&l.cues.length?` · ${l.cues.length} lines so far, you can start listening`:'';
+  h=`<div class="grow"><b>${esc(j.label||'Working')}…</b> ${j.progress?esc(j.progress)+'%':''}${esc(live)}<div class="bar"><i style="width:${Math.max(2,+j.progress||0)}%"></i></div><div class="hint" style="margin-top:6px">Keep this page open until it’s done.</div></div><button data-a="cancel">Cancel</button>`;
  }else{
-  const capt={manual:'captions from the uploader',auto:'YouTube’s automatic captions (may contain mistakes)',whisper:'transcribed with Whisper',parakeet:'transcribed with Parakeet',gemini:'transcribed with Gemini',file:'your subtitles'}[l.capt]||(l.cues.length?'':'no transcript yet');
-  const src=l.videoId?(l.mediaUrl?(l.video?'YouTube · video downloaded':'YouTube · audio downloaded'):'YouTube · streaming'):l.url?'Web':'Your file';
-  const dv=solo?(l.videoId?'':'✓ On this device, plays offline'):devLine(l),off=solo?!navigator.onLine:API.offline;
-  h=`<div class="grow">${j?.state==='error'?`<b style="color:var(--bad)">${esc(j.error)}</b><br>`:''}${l.note?`<span class="hint">${esc(l.note)}</span><br>`:''}<span class="hint">${esc(src)}${capt?' · '+esc(capt):''}</span>${dv?`<br><span class="hint">${dv}</span>`:''}${solo&&!canTx()&&!l.cues.length?'<br><span class="hint">Add a Gemini API key in the study panel to transcribe it.</span>':''}</div>`;
-  if(!off)h+=(l.videoId&&API?.ytdlp&&!l.mediaUrl?`<button data-a="dl-audio">Download audio</button>`:'')
-   +(l.videoId&&API?.ytdlp&&!l.video?`<button data-a="dl-video">Download video</button>`:'')
-   +(l.videoId&&l.mediaUrl?`<button data-a="stream">Stream instead</button>`:'')
-   +(canTx()?`<button data-a="whisper">${l.cues.length?'Re-transcribe':'Transcribe'}</button>`:'');
-  if(!off)h+=(/^https?:\/\//.test(l.url||'')?`<a class="btnlink" href="${esc(l.url)}" target="_blank" rel="noopener">Open original</a>`:'');
+  const capt={gemini:'transcribed with Gemini',file:'your subtitles',manual:'captions from the uploader',auto:'YouTube’s automatic captions',whisper:'transcribed with Whisper',parakeet:'transcribed with Parakeet'}[l.capt]||(l.cues.length?'':'no transcript yet');
+  const src=l.videoId?'YouTube · streams, needs the internet':'Your file · on this device, plays offline';
+  h=`<div class="grow">${j?.state==='error'?`<b style="color:var(--bad)">${esc(j.error)}</b><br>`:''}<span class="hint">${esc(src)}${capt?' · '+esc(capt):''}</span>${!hasKey()&&!l.cues.length?'<br><span class="hint">Add your Gemini API key in Settings to transcribe it.</span>':''}</div>`;
+  if(navigator.onLine&&hasKey())h+=`<button data-a="tx">${l.cues.length?'Re-transcribe':'Transcribe'}</button>`;
+  if(navigator.onLine&&/^https?:\/\//.test(l.url||''))h+=`<a class="btnlink" href="${esc(l.url)}" target="_blank" rel="noopener">Open on YouTube</a>`;
  }
  b.innerHTML=h;b.hidden=false;
 }
-const canTx=()=>!!(API?(API.whisper||API.parakeet||API.gemini):soloGem());
-// where to transcribe when the server has both: the choice in the New lesson dialog
-const txEngine=()=>API?.local&&API?.gemini?(S.set.engine||'local'):undefined;
-async function startJob(l,o){
- try{
-  const j=await postJSON('/api/jobs',{...o,lang:l.lang||'auto',engine:o.transcribe?txEngine():undefined,duration:l.duration||undefined});
-  // a lesson with no transcript shows the lines live as they're transcribed
-  l.job={id:j.id,state:j.state,progress:0,label:j.label,live:!!o.transcribe&&!l.cues.length,raw:[]};
- }catch(e){l.job={state:'error',error:e.message}}
- save();if(l===L())renderLbar();poll();
-}
-// the source that matches what's on disk: YouTube by id (the server finds its download), else the file or link
-const jobSrc=l=>l.videoId?{videoId:l.videoId}:l.mediaId?{mediaId:l.mediaId}:{url:l.url};
-let pollT=null;
-function poll(){
- clearTimeout(pollT);
- const act=S.lessons.filter(l=>l.job?.id&&!['done','error'].includes(l.job.state));
- if(!act.length||!API)return;
- pollT=setTimeout(async()=>{
-  for(const l of act){
-   try{
-    const raw=l.job.raw||(l.job.raw=[]);
-    const j=await api(`/api/jobs/${l.job.id}${l.job.live?'?from='+raw.length:''}`);
-    Object.assign(l.job,{state:j.state,progress:j.progress,label:j.label,error:j.error});
-    if(j.partial?.length&&l.job.live&&j.state!=='done'){
-     raw.push(...j.partial);
-     const n=l.cues.length;l.cues=joinCues(raw);
-     if(l===L()){renderTx();drawTL();if(!n){idx=0;renderStudy()}}
-    }
-    if(j.state==='done')applyJob(l,j.result);
-   }catch(e){if(isNetErr(e))break;l.job.state='error';l.job.error=e.message} // offline: the job keeps running on the server; ask again later
-  }
-  save();if(act.includes(L()))renderLbar();poll();
- },navigator.onLine&&!API.offline?1500:10000);
-}
 function applyJob(l,r){
- const cur=l===L(),newMedia=!!(r?.mediaUrl&&l.mediaUrl!==r.mediaUrl),wasLive=!!l.job?.live;
- if(newMedia){const old=l.mediaUrl;l.mediaUrl=r.mediaUrl;l.mediaId=r.mediaId;l.video=!!r.video;dropMedia(old)}
- setTimeout(keepOffline,0);
+ const cur=l===L(),wasLive=!!l.job?.live;
  if(r?.lang&&(!l.lang||l.lang==='auto'))l.lang=normLang(r.lang);
- if(r?.cues){l.cues=joinCues(r.cues);l.capt=r.engine||'whisper';if(!wasLive)l.pos=0;delete l.note}
+ if(r?.cues){l.cues=joinCues(r.cues);l.capt='gemini';if(!wasLive)l.pos=0}
  delete l.job;save();
  populateSel();
- if(cur&&newMedia)openLesson();
- else if(cur&&r?.cues){if(!wasLive)idx=0;idx=Math.min(idx,l.cues.length-1);renderTx();drawTL();renderStudy();renderLbar()}
- else if(cur)renderLbar();
+ if(cur){if(!wasLive)idx=0;idx=Math.max(0,Math.min(idx,l.cues.length-1));renderTx();drawTL();renderStudy();renderLbar()}
  if(r?.cues){toast(`“${l.title}” is transcribed: ${l.cues.length} lines.`);autoTranslate(l)}
- else if(newMedia)toast(`“${l.title}”: ${l.video?'video':'audio'} downloaded.`);
 }
 $('lbar').addEventListener('click',e=>{
  const a=e.target.closest('button')?.dataset.a,l=L();if(!a||!l)return;
- if(a==='cancel'&&l.job?.solo){soloJobs[l.id]?.abort();l.job={state:'error',error:'Cancelled.'};save();renderLbar()}
- if(a==='cancel'&&l.job?.id){api('/api/jobs/'+l.job.id,{method:'DELETE'}).catch(()=>{});l.job.state='error';l.job.error='Cancelled.';save();renderLbar()}
- if(a==='whisper'){
-  const go1=()=>API?startJob(l,{...jobSrc(l),transcribe:true,fresh:!!l.cues.length}):soloTranscribe(l);
-  if(l.cues.length)confirmBox('Replace this transcript with a new one? Translations and line edits go too.',go1,'Transcribe');else go1();
+ if(a==='cancel'){jobs[l.id]?.abort();l.job={state:'error',error:'Cancelled.'};save();renderLbar()}
+ if(a==='tx'){
+  if(l.cues.length)confirmBox('Replace this transcript with a new one? Translations and line edits go too.',()=>transcribe(l),'Transcribe');else transcribe(l);
  }
- if(a==='dl-audio'||a==='dl-video')startJob(l,{videoId:l.videoId,download:a.slice(3)});
- if(a==='stream'){const old=l.mediaUrl;delete l.mediaUrl;delete l.mediaId;delete l.off;l.video=false;save();dropMedia(old);openLesson()}
- if(a==='dev-retry'){delete l.offFail;delete l.offErr;save();renderLbar();keepOffline()}
 });
-async function importLink(url){
- const msg=m=>{$('fMsg').textContent=m;$('fMsg').hidden=false},lang=$('fLang').value,btn=$('fCreate');
- btn.disabled=true;btn.textContent='Fetching the link…';$('fMsg').hidden=true;
- try{
-  const info=await postJSON('/api/link',{url,lang});
-  let cues=info.captions?.cues||(info.captions?.subs?parseSubs(info.captions.subs):[]);
-  const punct=cues.filter(c=>/[.!?…。！？]/.test(c.text)).length>cues.length*0.15;
-  if(cues.length&&$('fJoin').checked&&(info.captions.kind==='manual'||punct))cues=joinCues(cues);
-  const dl=document.querySelector('input[name=dl]:checked')?.value||'';
-  const L1=lang==='auto'?(normLang(info.lang)||'auto'):lang;
-  const l={id:'l'+Date.now().toString(36),title:$('fTitle').value.trim()||info.title,lang:L1,kind:'media',cues,pos:0,url:info.url,videoId:info.videoId,video:false,capt:cues.length?info.captions.kind:null,note:info.note||null,duration:info.duration||undefined};
-  S.lessons.push(l);S.cur=l.id;S.set.lang=lang;save();
-  $('mImport').classList.remove('open');for(const id of['fLink','fTitle','fText','fMedia','fSubs'])$(id).value='';
-  await openLesson();
-  const tx=!cues.length&&canTx();
-  if(!info.videoId)startJob(l,{url:info.url,download:dl||'audio',transcribe:tx});
-  else if(dl||tx)startJob(l,{videoId:info.videoId,download:dl||null,transcribe:tx});
-  if(!cues.length&&!tx)toast('This video has no captions in that language, and transcription isn’t set up.');
- }catch(e){msg(e.message)}
- finally{btn.disabled=false;btn.textContent='Create lesson'}
-}
 
 // parsing
 function ts(s){s=s.trim().split(/\s/)[0].replace(',','.');const p=s.split(':').map(Number);return p.length===3?p[0]*3600+p[1]*60+p[2]:p.length===2?p[0]*60+p[1]:+p[0]||0}
@@ -869,158 +684,65 @@ function finishSync(){
  sync=null;$('syncBar').hidden=true;media.pause();save();renderTx();drawTL();renderStudy();toast(k?'Timing saved. Fine-tune any line with Edit line.':'Nothing marked; kept the previous timing.');
 }
 
-// Claude
-async function claudeText(prompt,opts){if(!sample)throw {message:'No AI is available here.'};return sample(prompt,Object.assign({modelTier:'quick'},opts||{}))}
-function aiErr(e){
- if(sample?.local)return toast(e?.message||'The local AI couldn’t answer.');
- if(e?.code==='not_granted'){claudeSample=null;pickAI();return toast('Claude access was declined.')}
- toast(e?.code==='rate_limited'?'Claude is busy. Try again in a moment.':'Claude couldn’t answer'+(e?.message?': '+e.message:'.'))
-}
-// ---- local AI through the Echo server (Ollama); same shape as Claude's sample(): (prompt,{onText}) -> {text}, and .json(prompt) ----
-let claudeSample=null;
-async function localText(prompt,opts={}){
- let r;try{r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,json:!!opts.json,model:S.set.aiModel||API?.ai?.model})})}catch(e){throw {message:offMsg(),net:true}}
- if(!r.ok){let j=null;try{j=await r.json()}catch(e){}throw {message:j?.error||`The AI answered ${r.status}.`}}
- const rd=r.body.getReader(),dec=new TextDecoder();let buf='',text='';
- for(;;){
-  const {value,done}=await rd.read();if(done)break;
-  buf+=dec.decode(value,{stream:true});let i;
-  while((i=buf.indexOf('\n'))>=0){
-   const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line.trim())continue;
-   const j=JSON.parse(line);if(j.error)throw {message:j.error};
-   if(j.t!=null){text=j.t;opts.onText?.({text})}
-  }
- }
- return {text};
-}
-// ---- Gemini straight from this browser, when there's no Echo server (GitHub Pages); key kept in this browser ----
+// ---- Gemini, called straight from this browser with the key from Settings (kept in this browser only) ----
 const GK='echo.gemini.key';
-const soloOK=()=>!API&&!window.claude&&!!window.EchoGemini;
-const soloGem=()=>soloOK()&&!!EchoGemini.key;
+EchoGemini.key=localStorage.getItem(GK)||'';
+const hasKey=()=>!!EchoGemini.key;
+const offMsg=()=>'You’re offline. This needs the internet.';
 async function gemText(prompt,opts={}){
- try{return await EchoGemini.stream(prompt,{model:S.set.gemModel||EchoGemini.models.lite,json:!!opts.json,onText:opts.onText})}
- catch(e){throw {message:e.message,net:!!e.net}}
+ if(!navigator.onLine)throw {message:offMsg()};
+ try{return await EchoGemini.stream(prompt,{model:S.set.gemModel,json:!!opts.json,onText:opts.onText})}
+ catch(e){throw {message:e.message}}
 }
-const jsonFrom=fn=>async prompt=>{
- const {text}=await fn(prompt,{json:/\{/.test(prompt)&&!/JSON array/.test(prompt)});
+gemText.json=async prompt=>{
+ const {text}=await gemText(prompt,{json:/\{/.test(prompt)&&!/JSON array/.test(prompt)});
  const s=text.replace(/^[\s\S]*?```(?:json)?\s*|```[\s\S]*$/g,'').trim();
- let v;try{v=JSON.parse(s)}catch(e){const m=s.match(/[\[{][\s\S]*[\]}]/);if(!m)throw {message:'The AI didn’t answer in the expected format. Try again.'};v=JSON.parse(m[0])}
- if(/JSON array/.test(prompt)&&!Array.isArray(v)&&v&&typeof v==='object'){const a=Object.values(v).find(Array.isArray);if(a)v=a}
- return v;
-};
-const geminiAI=Object.assign(gemText,{local:true,gem:true,json:jsonFrom(gemText)});
-const localAI=Object.assign(localText,{local:true,json:async(prompt)=>{
- const {text}=await localText(prompt,{json:/\{/.test(prompt)&&!/JSON array/.test(prompt)});
- const s=text.replace(/^[\s\S]*?```(?:json)?\s*|```[\s\S]*$/g,'').trim();
- let v;try{v=JSON.parse(s)}catch(e){const m=s.match(/[\[{][\s\S]*[\]}]/);if(!m)throw {message:'The local AI didn’t answer in the expected format. Try again.'};v=JSON.parse(m[0])}
+ let v;try{v=JSON.parse(s)}catch(e){const m=s.match(/[\[{][\s\S]*[\]}]/);if(!m)throw {message:'Gemini didn’t answer in the expected format. Try again.'};v=JSON.parse(m[0])}
  // asked for an array but got {"translations": [...]}: unwrap it
  if(/JSON array/.test(prompt)&&!Array.isArray(v)&&v&&typeof v==='object'){const a=Object.values(v).find(Array.isArray);if(a)v=a}
  return v;
-}});
-// Claude when this page has it (claude.ai), else the local AI when the Echo server reaches one
+};
+const aiErr=e=>toast(e?.message||'Gemini couldn’t answer.');
 function pickAI(){
- sample=claudeSample||(API?.ai?localAI:soloGem()?geminiAI:null);
- const a=API?.ai,show=!claudeSample&&!!a;$('aiPick').hidden=!show&&!(sample===geminiAI);
- if(sample===geminiAI){
-  // no server: Gemini Flash-Lite (fast) or Flash
-  const ms=[EchoGemini.models.lite,EchoGemini.models.flash];
-  if(!ms.includes(S.set.gemModel))S.set.gemModel=ms[0];
-  $('aiModel').innerHTML=ms.map(m=>`<option value="${m}">Gemini · ${m}</option>`).join('');
-  $('aiModel').value=S.set.gemModel;
- }else if(show){
-  // the server's default (Gemini when it has a key) unless the person picked a model themselves
-  if(!S.set.aiPicked||!a.models.some(m=>m.name===S.set.aiModel))S.set.aiModel=a.model;
-  $('aiModel').innerHTML=a.models.map(m=>`<option value="${esc(m.name)}">${m.provider==='gemini'?'Gemini · ':'Local · '}${esc(m.name)}${m.gb?` (${m.gb} GB)`:''}</option>`).join('');
-  $('aiModel').value=S.set.aiModel;
-  fetch('/api/ai/warm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:S.set.aiModel})}).catch(()=>{});
- }
- renderStudy();autoTranslate();
+ sample=hasKey()?gemText:null;
+ const ms=[...$('aiModel').options].map(o=>o.value);
+ if(!ms.includes(S.set.gemModel))S.set.gemModel=ms[0];
+ $('aiModel').value=S.set.gemModel;
+ $('gkBar').hidden=hasKey();
+ renderStudy();renderLbar();fillLangs();autoTranslate();
 }
-$('aiModel').onchange=()=>{if(sample===geminiAI)S.set.gemModel=$('aiModel').value;else{S.set.aiModel=$('aiModel').value;S.set.aiPicked=true}save();pickAI()};
-// ---- DeepL (through the local Echo server) ----
-const DEEPL_TARGET={English:'EN-US',Spanish:'ES',French:'FR',German:'DE',Italian:'IT',Portuguese:'PT-BR',Russian:'RU',Ukrainian:'UK',Japanese:'JA',Korean:'KO',Chinese:'ZH-HANS',Polish:'PL',Turkish:'TR',Arabic:'AR',Hindi:'HI',Vietnamese:'VI',Indonesian:'ID',Dutch:'NL'};
-const deeplOn=()=>!!(API?.deepl&&!API.deepl.error&&DEEPL_TARGET[S.set.native]);
-async function deeplTranslate(texts,lang,context){
- const r=await postJSON('/api/translate',{texts,target:DEEPL_TARGET[S.set.native],source:lang&&lang!=='auto'?lang.split('-')[0].toUpperCase():undefined,context});
- if(API?.deepl&&!API.deepl.error)API.deepl.used=(API.deepl.used||0)+texts.join('').length;
- renderDeepl();return r.translations;
+$('aiModel').onchange=()=>{S.set.gemModel=$('aiModel').value;save()};
+// Settings
+function openSettings(){
+ closeSheet();$('gkMsg').hidden=true;$('gkKey').value='';$('gkRemove').hidden=!hasKey();
+ $('gkState').innerHTML=hasKey()?'<span class="dev">✓ A Gemini key is saved in this browser.</span> Paste a new one to replace it.':'<b>No Gemini key yet.</b>';
+ $('mGemini').classList.add('open');if(!hasKey())$('gkKey').focus();
 }
-function renderDeepl(){
- const d=API?.deepl,el=$('dlInfo');if(!API||API.stale){el.hidden=true;return}
- el.hidden=false;
- el.innerHTML=!d?'Translations: <button class="linkish" data-a="deepl">use DeepL</button>'
-  :d.error?`DeepL: ${esc(d.error)} <button class="linkish" data-a="deepl">Change key</button>`
-  :`Translations by DeepL${d.limit?` · ${Math.round(d.used/1000).toLocaleString()}k of ${Math.round(d.limit/1000).toLocaleString()}k characters used`:''}${DEEPL_TARGET[S.set.native]?'':' (not for '+esc(S.set.native)+')'} <button class="linkish" data-a="deepl">Change key</button>`;
-}
-$('dlInfo').addEventListener('click',e=>{if(e.target.closest('[data-a=deepl]')){$('dkMsg').hidden=true;$('dkKey').value='';$('dkRemove').hidden=!API?.deepl;$('mDeepl').classList.add('open');$('dkKey').focus()}});
-$('dkCancel').onclick=()=>$('mDeepl').classList.remove('open');
-async function saveDeeplKey(key){
- const b=$('dkSave');b.disabled=true;$('dkMsg').hidden=true;
- try{const r=await postJSON('/api/deepl/key',{key});API.deepl=r.deepl;$('dkKey').value='';$('mDeepl').classList.remove('open');renderDeepl();renderStudy();autoTranslate();toast(r.deepl?'DeepL is set up for translations.':'DeepL key removed.')}
- catch(e){$('dkMsg').textContent=e.message;$('dkMsg').hidden=false}
- b.disabled=false;
-}
-$('dkSave').onclick=()=>{const k=$('dkKey').value.trim();if(k)saveDeeplKey(k)};
-$('dkRemove').onclick=()=>saveDeeplKey('');
-// ---- Gemini (through the Echo server): transcription and AI ----
-function renderGemini(){
- const g=API?.gemini,el=$('gmInfo');
- $('gkBar').hidden=!(soloOK()&&!EchoGemini.key);
- if(soloOK()){el.hidden=false;el.innerHTML=EchoGemini.key?'Gemini is set up in this browser <button class="linkish" data-a="gemini">Change key</button>':'Gemini: <button class="linkish" data-a="gemini">add your API key</button> for transcription, word meanings and translations';return}
- if(!API||API.stale){el.hidden=true;return}
- el.hidden=false;
- el.innerHTML=!g?'Gemini: <button class="linkish" data-a="gemini">add an API key</button> for transcription and AI'
-  :g.fromServer?`Gemini is set up on the server (${esc(g.model)})`
-  :`Gemini is set up (${esc(g.model)}) <button class="linkish" data-a="gemini">Change key</button>`;
-}
-for(const id of['gmInfo','gkBar'])$(id).addEventListener('click',e=>{if(e.target.closest('[data-a=gemini]')){closeSheet();
- $('gkMsg').hidden=true;$('gkKey').value='';$('gkRemove').hidden=soloOK()?!EchoGemini.key:!API?.gemini;
- if(soloOK())$('gkTxt').textContent='Paste a Gemini API key from Google AI Studio (aistudio.google.com, under Get API key). A key from a project without billing uses the free tier. Echo checks it with Google, then keeps it in this browser only; this page sends it nowhere but Google. Gemini then transcribes your files and YouTube videos, and answers word lookups, explanations and translations.';
- $('mGemini').classList.add('open');$('gkKey').focus()}});
+for(const id of['bSet','bKeyBar','bKeyHint'])$(id).onclick=openSettings;
 $('gkCancel').onclick=()=>$('mGemini').classList.remove('open');
 async function saveGeminiKey(key){
  const b=$('gkSave');b.disabled=true;$('gkMsg').hidden=true;
- if(soloOK()){
-  try{
-   if(key)await EchoGemini.check(key);
-   if(key)localStorage.setItem(GK,key);else localStorage.removeItem(GK);
-   EchoGemini.key=key;
-   $('gkKey').value='';$('mGemini').classList.remove('open');
-   setupTx();renderGemini();pickAI();renderLbar();
-   toast(key?'Gemini is set up in this browser.':'Gemini key removed from this browser.');
-  }catch(e){$('gkMsg').textContent=e.message;$('gkMsg').hidden=false}
-  b.disabled=false;return;
- }
  try{
-  await postJSON('/api/gemini/key',{key});
-  Object.assign(API,await api('/api/status'));
-  // a new key: explanations switch to Gemini (another model can still be picked under AI)
-  if(API.gemini&&API.ai)S.set.aiModel=API.ai.model;
-  $('gkKey').value='';$('mGemini').classList.remove('open');
-  setupTx();renderGemini();pickAI();renderLbar();
-  toast(API.gemini?'Gemini is set up.':'Gemini key removed.');
+  if(key)await EchoGemini.check(key);
+  if(key)localStorage.setItem(GK,key);else localStorage.removeItem(GK);
+  EchoGemini.key=key;$('gkKey').value='';$('mGemini').classList.remove('open');
+  pickAI();toast(key?'Gemini is set up in this browser.':'Gemini key removed from this browser.');
  }catch(e){$('gkMsg').textContent=e.message;$('gkMsg').hidden=false}
  b.disabled=false;
 }
 $('gkSave').onclick=()=>{const k=$('gkKey').value.trim();if(k)saveGeminiKey(k)};
-$('gkRemove').onclick=()=>saveGeminiKey('');
-// transcription options in the New lesson dialog
-function setupTx(){
- const both=!!(API?.local&&API?.gemini);
- $('fEngRow').hidden=!both;if(both)$('fEng').value=S.set.engine||'local';
- if(canTx()&&$('fWhRow').hidden){$('fWhRow').hidden=false;$('fWh').checked=true}
- if(!canTx())$('fWhRow').hidden=true;
- fillLangs();
-}
-$('fEng').onchange=()=>{S.set.engine=$('fEng').value;save()};
+$('gkKey').addEventListener('keydown',e=>{if(e.key==='Enter')$('gkSave').click()});
+$('gkRemove').onclick=()=>confirmBox('Remove the Gemini key from this browser?',()=>saveGeminiKey(''),'Remove');
 
-// ---- transcription in this browser (no server): the file stays on the device; Gemini gets a copy ----
-const soloJobs={};
+// ---- transcription: files stay on the device and Gemini gets a copy; YouTube videos Gemini reads from YouTube ----
+const jobs={};
 const ytIdOf=u=>{try{const x=new URL(u);if(/(^|\.)youtu\.be$/.test(x.hostname))return x.pathname.slice(1,12);if(/(^|\.)youtube(-nocookie)?\.com$/.test(x.hostname)){if(x.searchParams.get('v'))return x.searchParams.get('v').slice(0,11);const m=x.pathname.match(/\/(shorts|embed|live|v)\/([\w-]{11})/);if(m)return m[2]}}catch(e){}return null};
-async function runSolo(l,{blob,name}={}){
- if(!soloGem())return toast('Add a Gemini API key first (in the study panel).');
- const ac=new AbortController();soloJobs[l.id]=ac;
- l.job={solo:true,state:'transcribing',label:'Starting',progress:0,live:!l.cues.length};
+async function transcribe(l,blob){
+ if(!hasKey())return openSettings();
+ if(!navigator.onLine)return toast(offMsg());
+ if(!l.videoId&&!blob){try{blob=await getBlob(l.id)}catch(e){}if(!blob)return toast('This lesson’s file isn’t on this device any more.')}
+ const ac=new AbortController();jobs[l.id]=ac;
+ l.job={state:'transcribing',label:'Starting',progress:0,live:!l.cues.length};
  const upd=()=>{save();if(l===L())renderLbar()};upd();
  const raw=[];
  const o={lang:l.lang&&l.lang!=='auto'?l.lang.split('-')[0]:'',total:l.duration||(l===L()&&isFinite(media.duration)?media.duration:0)||0,signal:ac.signal,
@@ -1028,20 +750,14 @@ async function runSolo(l,{blob,name}={}){
   onProgress:p=>{if(l.job){l.job.progress=Math.round(p*100);upd()}},
   onCues:c=>{if(!l.job?.live)return;raw.push(...c);const n=l.cues.length;l.cues=joinCues(raw);if(l===L()){renderTx();drawTL();if(!n){idx=0;renderStudy()}}}};
  try{
-  const r=blob?await EchoGemini.transcribeFile(blob,name||l.mediaName||'audio',o):await EchoGemini.transcribeYouTube(l.videoId,o);
+  const r=l.videoId?await EchoGemini.transcribeYouTube(l.videoId,o):await EchoGemini.transcribeFile(blob,l.mediaName||'audio',o);
   if(S.lessons.includes(l))applyJob(l,r);
  }catch(e){if(S.lessons.includes(l)){l.job={state:'error',error:ac.signal.aborted?'Cancelled.':e.message};upd()}}
- delete soloJobs[l.id];
+ delete jobs[l.id];
 }
-async function soloTranscribe(l){
- if(l.videoId)return runSolo(l);
- let b=null;try{b=await getBlob(l.id)}catch(e){}
- if(!b)return toast('This lesson’s file isn’t on this device any more.');
- runSolo(l,{blob:b,name:l.mediaName});
-}
-async function soloLink(url){
+async function importLink(url){
  const msg=m=>{$('fMsg').textContent=m;$('fMsg').hidden=false};
- const vid=ytIdOf(url);if(!vid)return msg('Without the Echo server, links have to be YouTube videos.');
+ const vid=ytIdOf(url);if(!vid)return msg('That isn’t a YouTube link. For other audio or video, choose the file below.');
  let title='YouTube video';
  try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+vid));if(r.ok)title=(await r.json()).title||title}catch(e){}
  const lang=$('fLang').value;S.set.lang=lang;
@@ -1049,41 +765,25 @@ async function soloLink(url){
  S.lessons.push(l);S.cur=l.id;save();
  $('mImport').classList.remove('open');for(const id of['fLink','fTitle','fText','fMedia','fSubs'])$(id).value='';
  await openLesson();
- if(soloGem())runSolo(l);else toast('Add a Gemini API key in the study panel to transcribe it.');
-}
-function soloInit(){
- if(API||!soloOK())return;
- EchoGemini.key=localStorage.getItem(GK)||'';
- // transcriptions run in the page: one cut short by closing the page has to be started again
- for(const l of S.lessons)if(l.job?.solo&&!soloJobs[l.id]&&!['done','error'].includes(l.job.state))l.job={state:'error',error:'The transcription stopped when the page closed. Tap Transcribe to start again.'};
- save();
- $('fLinkRow').hidden=false;$('fDl').hidden=true;$('fLinkLabel').firstChild.textContent='YouTube link';
- $('fLinkHint').textContent='Gemini transcribes the video straight from YouTube (needs your Gemini key). YouTube lessons stream, so they need the internet.';
- setupTx();pickAI();renderGemini();renderLbar();
+ transcribe(l);
 }
 
 async function translateLine(){
  const l=L(),c=l.cues[idx],b=$('bTr');b.disabled=true;b.textContent='Translating…';
  try{
-  if(deeplOn()){
-   // the lines around it help DeepL with pronouns and ellipsis; they aren't translated or charged
-   const ctx=[l.cues[idx-1]?.text,l.cues[idx+1]?.text].filter(Boolean).join(' ');
-   c.tr=(await deeplTranslate([c.text],l.lang,ctx))[0].trim();
-  }else{const r=await claudeText(`Translate this ${langName(l.lang)} sentence into natural ${S.set.native}. Reply with the translation only, no quotes or notes.\n\n${c.text}`);c.tr=r.text.trim()}
+  const r=await sample(`Translate this ${langName(l.lang)} sentence into natural ${S.set.native}. Reply with the translation only, no quotes or notes.\n\n${c.text}`);c.tr=r.text.trim();
   c.trl=S.set.native;
   save();renderTx();if(L()===l&&l.cues[idx]===c){$('sTr').textContent=c.tr}
- }catch(e){deeplOn()?toast(e.message):aiErr(e)}
+ }catch(e){aiErr(e)}
  b.disabled=false;b.textContent=c.tr?'Translate again':'Translate';
 }
 async function explainLine(){
  const l=L(),c=l.cues[idx],box=$('sEx'),b=$('bEx');box.hidden=false;box.textContent='Thinking…';b.disabled=true;
  try{
-  const r=await claudeText(`You are a friendly ${langName(l.lang)} teacher. A learner whose language is ${S.set.native} is studying this line${c.who?` (said by ${c.who})`:''}:\n\n"${c.text}"\n\nWrite in ${S.set.native}, plain text without markdown or asterisks, under 140 words: 1) a natural translation, 2) the key grammar points, 3) any idioms, slang or cultural notes. Use short lines.`,{onText:({text})=>{if(l.cues[idx]===c)box.textContent=text}});
+  const r=await sample(`You are a friendly ${langName(l.lang)} teacher. A learner whose language is ${S.set.native} is studying this line${c.who?` (said by ${c.who})`:''}:\n\n"${c.text}"\n\nWrite in ${S.set.native}, plain text without markdown or asterisks, under 140 words: 1) a natural translation, 2) the key grammar points, 3) any idioms, slang or cultural notes. Use short lines.`,{onText:({text})=>{if(l.cues[idx]===c)box.textContent=text}});
   c.ex=r.text.trim();save();if(l.cues[idx]===c)box.textContent=c.ex;
  }catch(e){
-  if(sample?.local&&e?.message){box.hidden=false;box.textContent=e.message+(c.ex?'\n\n'+c.ex:'')}
-  else{box.hidden=!c.ex;box.textContent=c.ex||''}
-  aiErr(e);
+  box.hidden=false;box.textContent=(e?.message||'Gemini couldn’t answer.')+(c.ex?'\n\n'+c.ex:'');
  }
  b.disabled=false;
 }
@@ -1096,27 +796,27 @@ function trButton(){
  const l=L(),b=$('bAll');if(!b||!l)return;const p=trBusy.get(l.id);
  b.disabled=!!p;b.textContent=p?`Translating… ${p.done} of ${p.total}`:'Translate all lines';
 }
-// Translates every line that needs it: DeepL when it's set up, otherwise the AI. force: redo all lines.
+// Translates every line that needs it with Gemini. force: redo all lines.
 async function translateLesson(l,{force=false,quiet=false}={}){
  if(!l||trBusy.has(l.id)||!l.cues.length)return;
- if(!deeplOn()&&!sample)return;
+ if(!sample)return;
  if(langName(l.lang)===S.set.native||l.lang==='auto')return; // nothing to translate into, or language unknown yet
  if(l.job&&!['done','error'].includes(l.job.state))return;     // wait until the transcript is final
  const todo=l.cues.filter(c=>force||needsTr(c));if(!todo.length)return;
- const native=S.set.native,useDeepl=deeplOn(),N=useDeepl?50:40,p={done:0,total:todo.length};
+ const native=S.set.native,N=40,p={done:0,total:todo.length};
  trBusy.set(l.id,p);trButton();
  try{
   for(let s=0;s<todo.length;s+=N){
    if(!S.lessons.includes(l)||S.set.native!==native)break; // lesson deleted or language changed: stop
    const part=todo.slice(s,s+N);
-   const r=useDeepl?await deeplTranslate(part.map(c=>c.text),l.lang):await sample.json(`Translate each ${langName(l.lang)} line into natural ${native}, using the surrounding lines for context. Return only a JSON array of exactly ${part.length} strings in the same order.\n\n${JSON.stringify(part.map(c=>c.text))}`,{modelTier:'quick'});
+   const r=await sample.json(`Translate each ${langName(l.lang)} line into natural ${native}, using the surrounding lines for context. Return only a JSON array of exactly ${part.length} strings in the same order.\n\n${JSON.stringify(part.map(c=>c.text))}`);
    if(!Array.isArray(r)||r.length!==part.length)throw {message:'the translation came back out of step'};
    part.forEach((c,i)=>{c.tr=String(r[i]??'').trim();c.trl=native});
    p.done+=part.length;save();
    if(l===L()){renderTx();trButton();const c=l.cues[idx];if(c)$('sTr').textContent=c.tr||''}
   }
-  if(!quiet&&p.done)toast(`“${l.title}”: ${p.done} lines translated${useDeepl?' by DeepL':''}.`);
- }catch(e){useDeepl?toast(e.message):aiErr(e)}
+  if(!quiet&&p.done)toast(`“${l.title}”: ${p.done} lines translated.`);
+ }catch(e){aiErr(e)}
  finally{trBusy.delete(l.id);trButton();if(l===L())renderStudy()}
 }
 // called whenever a lesson opens or gets its transcript, and when a translator becomes available
@@ -1132,19 +832,17 @@ async function lookup(w,i){
  const o={id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,lemma:'',pos:'',meaning:'',note:'',sentence:c.text,lang:l.lang,lesson:l.title,added:Date.now()};curW=o;
  const box=$('word');box.hidden=false;openSheet();
  box.innerHTML=`<div class="wh"><h3 lang="${esc(l.lang)}">${esc(w)}</h3><button id="wSay" aria-label="Hear the word"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Hear</button></div><div id="wHead" class="hint"></div><div id="wMean" style="font-weight:600"></div><div id="wNote" class="hint"></div><div class="btns"><button id="wSave" class="pri">Save word</button><button id="wX">Close</button></div>`;
- $('wHead').textContent=sample?'Looking it up…':'Meanings need Claude or a local AI, and neither is available here. You can still save the word with its sentence.';
+ $('wHead').innerHTML=sample?'Looking it up…':'Meanings come from Gemini: <button class="linkish" data-a="set">add your API key</button>. You can still save the word with its sentence.';
  if(S.vocab.some(v=>v.lang===l.lang&&v.word.toLowerCase()===w.toLowerCase())){$('wSave').textContent='Saved';$('wSave').disabled=true}
  if(!sample)return;
- if(sample.local&&!navigator.onLine){$('wHead').textContent='You’re offline: meanings need the internet. You can still save the word with its sentence.';return}
- const slow=sample.local&&setTimeout(()=>{if(curW===o&&!o.meaning)$('wHead').textContent='Still waiting: the local AI is probably loading the model. A big model can take a few minutes the first time.'},8000);
+ if(!navigator.onLine){$('wHead').textContent='You’re offline: meanings need the internet. You can still save the word with its sentence.';return}
  try{
-  const r=await sample.json(`A learner of ${langName(l.lang)} tapped the word "${w}" in this sentence: "${c.text}". Answer in ${S.set.native}. Return only JSON: {"lemma": "dictionary form", "pos": "part of speech", "meaning": "short meaning in this context", "note": "one short usage, conjugation or grammar note"}`,{modelTier:'quick'});
+  const r=await sample.json(`A learner of ${langName(l.lang)} tapped the word "${w}" in this sentence: "${c.text}". Answer in ${S.set.native}. Return only JSON: {"lemma": "dictionary form", "pos": "part of speech", "meaning": "short meaning in this context", "note": "one short usage, conjugation or grammar note"}`);
   if(curW!==o)return;
   for(const k of ['lemma','pos','meaning','note'])o[k]=String(r?.[k]??'');
   $('wHead').textContent=[o.lemma&&o.lemma.toLowerCase()!==w.toLowerCase()?o.lemma:'',o.pos].filter(Boolean).join(' · ');
   $('wMean').textContent=o.meaning;$('wNote').textContent=o.note;
- }catch(e){if(curW===o)$('wHead').textContent=sample?.local&&e?.message?e.message:'Couldn’t look it up.';aiErr(e)}
- finally{clearTimeout(slow)}
+ }catch(e){if(curW===o)$('wHead').textContent=e?.message||'Couldn’t look it up.'}
 }
 
 // scoring
@@ -1160,6 +858,23 @@ function compare(target,said,lang){
  return `<div class="score">${score}%</div><div class="cmp${isCJK(lang)?' cjk':''}" lang="${esc(lang)}">${a.map((w,k)=>`<span class="${hit[k]?'hit':'miss'}">${esc(w)}</span>`).join('')}</div><div class="hint">${score===100?'Every word matched.':'Underlined words were missed or misheard.'}</div>`;
 }
 let dBuf='',dOn=false,shIdx=0;
+// the browser's speech recognition (Chrome, Edge, Safari), shaped as {start, stop, onPartial, onFinal, onState}
+function webDictation(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+ const h={p:()=>{},f:()=>{},s:()=>{}};let r=null;
+ return {
+  onPartial:f=>h.p=f,onFinal:f=>h.f=f,onState:f=>h.s=f,
+  start(){return new Promise((ok,bad)=>{
+   r=new SR();r.lang=L()?.lang&&L().lang!=='auto'?L().lang:'';r.interimResults=true;r.continuous=true;
+   r.onstart=()=>{h.s({state:'listening'});ok()};
+   r.onresult=e=>{let part='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)h.f({text:t});else part+=t}h.p({text:part})};
+   r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')bad({code:'not_granted'});else if(e.error!=='no-speech'&&e.error!=='aborted')toast('Speech recognition: '+e.error)};
+   r.onend=()=>{h.s({state:'idle'});r=null};
+   try{r.start()}catch(e){bad(e)}
+  })},
+  stop(){try{r?.stop()}catch(e){}return Promise.resolve()}
+ };
+}
 function wireDict(){
  dict.onPartial(({text})=>{if(dOn)$('shLive').textContent=(dBuf+' '+text).trim()});
  dict.onFinal(({text})=>{if(dOn){dBuf=(dBuf+' '+text).trim();$('shLive').textContent=dBuf}});
@@ -1181,6 +896,7 @@ $('sLine').addEventListener('click',e=>{const w=e.target.closest('.w');if(w)look
 $('word').addEventListener('click',e=>{
  const id=e.target.closest('button')?.id;
  if(id==='wX'){$('word').hidden=true;curW=null}
+ if(e.target.closest('[data-a=set]'))openSettings();
  if(id==='wSay'&&curW){stopAll();say(curW.word).catch(()=>{})}
  if(id==='wSave'&&curW){S.vocab.push(curW);save();syncToggles();$('wSave').textContent='Saved';$('wSave').disabled=true;renderTx();const l=L();$('sLine').innerHTML=words(l.cues[idx].text,l.lang);toast('Saved to your words.')}
 });
@@ -1192,11 +908,11 @@ $('bNext').onclick=()=>go(idx+1,playing);
 $('bRe').onclick=()=>go(idx,true);
 function tog(k){S.set[k]=!S.set[k];save();syncToggles();if(k==='hide'||k==='showTr')renderTx();if(k==='loop'&&!S.set.loop)guard=-1}
 $('tLoop').onclick=()=>tog('loop');$('tAuto').onclick=()=>tog('auto');$('tHide').onclick=()=>tog('hide');$('tTr').onclick=()=>tog('showTr');
-$('rate').onchange=()=>{S.set.rate=+$('rate').value;save();media.playbackRate=S.set.rate;try{tts?.setRate?.(Math.max(.7,Math.min(1.5,S.set.rate)))}catch(e){}};
+$('rate').onchange=()=>{S.set.rate=+$('rate').value;save();media.playbackRate=S.set.rate};
 $('lesson').onchange=()=>{S.cur=$('lesson').value;save();openLesson()};
 $('bTr').onclick=translateLine;$('bEx').onclick=explainLine;$('bAll').onclick=translateAll;$('bEdit').onclick=openEdit;
 $('native').innerHTML=NATIVE.map(n=>`<option${n===S.set.native?' selected':''}>${n}</option>`).join('');
-$('native').onchange=()=>{S.set.native=$('native').value;save();renderDeepl();renderStudy();renderTx();autoTranslate()};
+$('native').onchange=()=>{S.set.native=$('native').value;save();renderStudy();renderTx();autoTranslate()};
 $('bMic').onclick=()=>{
  if(!dict)return;
  if(dOn){dict.stop().catch(()=>{});return}
@@ -1221,13 +937,12 @@ $('bMark').onclick=()=>sync&&mark();$('bSyncDone').onclick=finishSync;
 // reattach
 $('bRa').onclick=()=>$('fRa').click();
 $('fRa').onchange=async()=>{const f=$('fRa').files[0],l=L();if(!f||!l)return;
- if(API){try{const u=await upload(f);l.mediaUrl=u.mediaUrl;l.mediaId=u.mediaId}catch(e){$('fRa').value='';return toast(e.message)}}
- else try{await putBlob(l.id,f)}catch(e){}
+ try{await putBlob(l.id,f)}catch(e){}
  l.mediaName=f.name;l.video=/^video/.test(f.type);l.kind='media';save();$('fRa').value='';openLesson()};
 // confirm
 function confirmBox(text,yes,label){$('cText').textContent=text;$('cYes').textContent=label||'Delete';$('mConf').classList.add('open');$('cYes').focus();$('cYes').onclick=()=>{$('mConf').classList.remove('open');yes()}}
 $('cNo').onclick=()=>$('mConf').classList.remove('open');
-$('bDel').onclick=()=>{const l=L();if(!l)return;confirmBox(`Delete “${l.title}”? Its lines, translations and timing go too; saved words stay.`,()=>{S.lessons=S.lessons.filter(x=>x!==l);if(l.id===DEMO.id)S.demoGone=true;delBlob(l.id);dropMedia(l.mediaUrl);S.cur=S.lessons[0]?.id||null;save();openLesson()})};
+$('bDel').onclick=()=>{const l=L();if(!l)return;confirmBox(`Delete “${l.title}”? Its lines, translations and timing go too; saved words stay.`,()=>{S.lessons=S.lessons.filter(x=>x!==l);if(l.id===DEMO.id)S.demoGone=true;delBlob(l.id);jobs[l.id]?.abort();S.cur=S.lessons[0]?.id||null;save();openLesson()})};
 // words
 function renderWords(){
  const q=$('wq').value.trim().toLowerCase();
@@ -1240,13 +955,12 @@ $('wq').oninput=renderWords;
 $('wlist').onclick=e=>{const id=e.target.closest('[data-del]')?.dataset.del;if(!id)return;S.vocab=S.vocab.filter(v=>v.id!==id);save();syncToggles();renderWords();renderTx();renderStudy()};
 $('wCopy').onclick=()=>{const t=['word\tlemma\tpart of speech\tmeaning\tsentence\tlanguage',...S.vocab.map(v=>[v.word,v.lemma,v.pos,v.meaning,v.sentence,langName(v.lang)].map(x=>String(x||'').replace(/\s+/g,' ')).join('\t'))].join('\n');navigator.clipboard.writeText(t).then(()=>toast('Copied. Paste into a spreadsheet or flashcard app.'),()=>toast('Copy was blocked by the browser.'))};
 // import
-// "Detect automatically" needs the local server; the last language used is remembered
+// "Detect automatically" needs Gemini; the last language used is remembered
 function fillLangs(){
- const sel=S.set.lang&&(S.set.lang!=='auto'||canTx())?S.set.lang:canTx()?'auto':'es';
- $('fLang').innerHTML=(canTx()?'<option value="auto">Detect automatically</option>':'')+LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join('');
+ const sel=S.set.lang&&(S.set.lang!=='auto'||hasKey())?S.set.lang:hasKey()?'auto':'es';
+ $('fLang').innerHTML=(hasKey()?'<option value="auto">Detect automatically</option>':'')+LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join('');
  $('fLang').value=sel;
 }
-fillLangs();
 function openImport(){$('fMsg').hidden=true;fillLangs();$('mImport').classList.add('open');$('fTitle').focus();updTiming()}
 function updTiming(){$('fTiming').hidden=!$('fMedia').files.length}
 $('fMedia').onchange=()=>{updTiming();const f=$('fMedia').files[0];if(f&&!$('fTitle').value)$('fTitle').value=f.name.replace(/\.[^.]+$/,'')};
@@ -1255,30 +969,30 @@ $('bImport').onclick=openImport;
 $('fCancel').onclick=()=>$('mImport').classList.remove('open');
 $('fCreate').onclick=async()=>{
  const msg=m=>{$('fMsg').textContent=m;$('fMsg').hidden=false};
- const link=API||soloOK()?$('fLink').value.trim():'';
- if(link)return API?importLink(link):soloLink(link);
+ const link=$('fLink').value.trim();
+ if(link)return importLink(link);
  const mf=$('fMedia').files[0],sf=$('fSubs').files[0];let txt=$('fText').value;
  if(sf)try{txt=await sf.text()}catch(e){return msg('That subtitle file couldn’t be read.')}
  const timed=/-->/.test(txt);
- const wh=!!(mf&&!timed&&canTx()&&$('fWh').checked);
+ const wh=!!(mf&&!timed&&$('fWh').checked);
+ if(wh&&!hasKey()){$('mImport').classList.remove('open');return openSettings()}
  let cues=wh?[]:timed?parseSubs(txt):splitText(txt);
- if(!cues.length&&!wh)return msg(API?'Add a link, a media file to transcribe, or a transcript.':'Add a transcript: paste text or choose a subtitle file.');
+ if(!cues.length&&!wh)return msg('Add a YouTube link, a media file to transcribe, or a transcript.');
  if(timed&&$('fJoin').checked)cues=joinCues(cues);
  if($('fLang').value==='auto'&&!wh)return msg('Choose the lesson’s language: it can only be detected when the audio is transcribed.');
  S.set.lang=$('fLang').value;
  const l={id:'l'+Date.now().toString(36),title:$('fTitle').value.trim()||(mf?mf.name:'Untitled lesson'),lang:$('fLang').value,kind:mf?'media':'speech',video:!!(mf&&/^video/.test(mf.type)),cues,pos:0,mediaName:mf?.name||'',capt:timed?'file':null};
  const tap=mf&&!timed&&!wh&&$('fTap').checked;
- $('fCreate').disabled=true;$('fCreate').textContent=mf&&API?'Uploading…':'Creating…';
+ $('fCreate').disabled=true;$('fCreate').textContent='Creating…';
  try{
   if(mf){
-   if(API){try{const u=await upload(mf);l.mediaUrl=u.mediaUrl;l.mediaId=u.mediaId}catch(e){return msg(e.message)}}
-   else try{await putBlob(l.id,mf)}catch(e){toast('This browser can’t keep the file; re-choose it next visit.')}
+   try{await putBlob(l.id,mf)}catch(e){toast('This browser can’t keep the file; re-choose it next visit.')}
    if(!timed&&!wh){let d=await fileDuration(mf);if(!(d>0&&isFinite(d)))d=cues.reduce((a,c)=>a+c.text.length,0)*0.08;even(cues,0,d)}
   }
   S.lessons.push(l);S.cur=l.id;save();
   $('mImport').classList.remove('open');for(const id of['fLink','fTitle','fText','fMedia','fSubs'])$(id).value='';
   await openLesson();
-  if(wh)API?startJob(l,{mediaId:l.mediaId,transcribe:true}):runSolo(l,{blob:mf,name:mf.name});
+  if(wh)transcribe(l,mf);
   if(tap){const go2=()=>startSync();if(media.readyState>=1)go2();else media.addEventListener('loadedmetadata',go2,{once:true});toast('Tap Mark as each line begins.')}
  }finally{$('fCreate').disabled=false;$('fCreate').textContent='Create lesson'}
 };
@@ -1298,41 +1012,18 @@ addEventListener('keydown',e=>{
 });
 
 // boot
+// a transcription runs in this page: one cut short by closing the page has to be started again
+for(const l of S.lessons)if(l.job&&!['done','error'].includes(l.job.state))l.job={state:'error',error:'The transcription stopped when the page closed. Tap Transcribe to start again.'};
+save();
 openLesson();
-cap('tts').then(t=>{tts=t});
-// the server's status; offline, the last one this device saw, so lessons on the device still play
-const SK='echo.status';
-function useStatus(s,offline){
- API=Object.assign(s,{offline:!!offline});
- // an Echo server started before the last update can't do what this page asks of it
- if(!(s.version>=4)){API.stale=true;renderLbar();return}
- $('fLinkRow').hidden=false;
- setupTx();pickAI();renderDeepl();renderGemini();
- renderLbar();poll();
- if(!offline){checkDevice().then(keepOffline);autoTranslate()}
-}
-function loadStatus(){
- return fetch('api/status',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(s=>{
-  // no Echo server here (e.g. GitHub Pages): Gemini from this browser
-  if(!s?.ok){soloInit();return}
-  try{localStorage.setItem(SK,JSON.stringify(s))}catch(e){}
-  useStatus(s,false);
- }).catch(()=>{
-  let s=null;try{s=JSON.parse(localStorage.getItem(SK))}catch(e){}
-  if(s?.ok&&!API)useStatus(s,true);
-  else if(API&&!API.offline){API.offline=true;renderLbar()}
-  else if(!API)soloInit();
- });
-}
-loadStatus();
-addEventListener('online',()=>{loadStatus();toast('Back online.')});
-addEventListener('offline',()=>{if(API){API.offline=true;renderLbar()}toast('You’re offline. Lessons on this device still play; explanations need the internet.')});
-// the app shell and saved media, for offline use and "Add to Home Screen" (not inside the claude.ai artifact)
-if('serviceWorker' in navigator&&window.isSecureContext&&!window.claude&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
-cap('sample').then(s=>{claudeSample=s;pickAI()});
-cap('dictation').then(d=>{dict=d;if(d)wireDict();renderStudy()});
+pickAI();
+addEventListener('online',()=>{renderLbar();autoTranslate();toast('Back online.')});
+addEventListener('offline',()=>{renderLbar();toast('You’re offline. Lessons on this device still play; Gemini needs the internet.')});
+// the app and its files, for offline use and "Add to Home Screen"
+if('serviceWorker' in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+// speech scoring: the browser's own speech recognition, where it has one
+dict=webDictation();if(dict){wireDict();renderStudy()}
 }
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

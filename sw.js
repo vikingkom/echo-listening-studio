@@ -1,10 +1,9 @@
-// Echo's service worker: keeps the app and each lesson's media on the device, so lessons play offline.
-// - The app itself: network first (updates arrive at once), the saved copy when offline.
-// - /media/…: from the "echo-media" cache when the page saved it there (with byte ranges, which audio
-//   and video players ask for), else from the network.
-// - /api/…: always the network; the page handles being offline.
-// Paths are relative to where Echo is served: "/" on the Echo server, "/<repo>/" on GitHub Pages.
-const SHELL = 'echo-shell-v3', MEDIA = 'echo-media', FONTS = 'echo-fonts';
+// Echo's service worker: keeps the app on the device, so it opens and plays saved lessons offline.
+// - The app's own files: network first (updates arrive at once), the saved copy when offline.
+// - Google Fonts: saved the first time.
+// Lesson files themselves live in IndexedDB (the page handles them); Gemini calls always go to the network.
+// Paths are relative to where Echo is served ("/<repo>/" on GitHub Pages).
+const SHELL = 'echo-shell-v4', FONTS = 'echo-fonts';
 const ROOT = new URL('./', self.location).pathname;
 const SHELL_FILES = ['', 'manifest.webmanifest', 'gemini.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map(f => ROOT + f);
 
@@ -17,22 +16,6 @@ self.addEventListener('activate', e => {
     await self.clients.claim();
   })());
 });
-
-async function mediaResponse(req) {
-  const c = await caches.open(MEDIA);
-  const hit = await c.match(new URL(req.url).pathname);
-  if (!hit) return fetch(req);
-  const range = req.headers.get('range');
-  if (!range) return hit;
-  const blob = await hit.blob(), size = blob.size;
-  const m = /bytes=(\d*)-(\d*)/.exec(range);
-  let s = m && m[1] ? +m[1] : m && m[2] ? size - +m[2] : 0;
-  let e = m && m[1] && m[2] ? Math.min(+m[2], size - 1) : size - 1;
-  if (!(s >= 0 && s < size && e >= s)) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
-  return new Response(blob.slice(s, e + 1), { status: 206, headers: {
-    'Content-Type': hit.headers.get('Content-Type') || blob.type || 'application/octet-stream',
-    'Content-Range': `bytes ${s}-${e}/${size}`, 'Content-Length': String(e - s + 1), 'Accept-Ranges': 'bytes' } });
-}
 
 async function shell(req) {
   const c = await caches.open(SHELL), page = req.mode === 'navigate';
@@ -61,7 +44,5 @@ self.addEventListener('fetch', e => {
   const u = new URL(req.url);
   if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') return e.respondWith(fonts(req));
   if (u.origin !== self.location.origin) return;
-  if (u.pathname.startsWith(ROOT + 'media/')) return e.respondWith(mediaResponse(req));
-  if (u.pathname.startsWith(ROOT + 'api/')) return;
   e.respondWith(shell(req));
 });
