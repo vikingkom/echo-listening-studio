@@ -888,7 +888,7 @@ async function importLink(url){
  $('mImport').classList.remove('open');for(const id of['fLink','fTitle','fText','fMedia','fSubs'])$(id).value='';
  await openLesson();
  if(dl)download(l,dl);
- if(!l.wantTx)transcribe(l);
+ if(!l.wantTx){if(hasKey())transcribe(l);else toast('Add your Gemini API key in Settings to transcribe it.')}
 }
 
 async function translateLine(){
@@ -1144,6 +1144,8 @@ for(const l of S.lessons)if(l.job&&!['done','error'].includes(l.job.state))l.job
 save();
 openLesson();
 pickAI();
+// a setup link from the helper (helper\start.ps1): #helper=<address>&token=<token>. Saved, then taken off the address.
+{const h=new URLSearchParams(location.hash.slice(1));if(h.get('helper')&&h.get('token')){history.replaceState(null,'',location.pathname+location.search);openSettings();$('hlUrl').value=h.get('helper');$('hlTok').value=h.get('token');saveHelper(h.get('helper'),h.get('token'))}}
 resumeDownloads();
 addEventListener('online',()=>{renderLbar();autoTranslate();resumeDownloads();toast('Back online.')});
 addEventListener('offline',()=>{renderLbar();toast('You’re offline. Lessons on this device still play; Gemini needs the internet.')});
