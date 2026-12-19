@@ -89,7 +89,8 @@ a.btnlink:hover{background:var(--bg)}
 .ef label{font-size:14px;color:var(--mute);display:grid;gap:4px}
 footer{background:var(--blue);color:#fff;padding:8px max(16px,2vw) calc(10px + env(safe-area-inset-bottom,0px))}
 #tl{position:relative;height:34px;margin-bottom:6px;cursor:pointer}
-body:not(.tl) #tl{display:none}
+body:not(.tl) #tl,body:not(.tl) .row>.t{display:none}
+body:not(.tl) .row{grid-template-columns:minmax(0,1fr)!important}
 #segs{position:absolute;inset:0}
 .seg{position:absolute;top:8px;bottom:8px;background:rgba(255,255,255,.3);border-radius:4px}
 .seg.on{background:var(--hot);top:4px;bottom:4px}
@@ -255,7 +256,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
   <p id="gkMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
   <div class="btns"><button id="gkSave" class="pri">Check and save key</button><button id="gkRemove" hidden>Remove key</button></div>
   <h3 style="margin-top:8px">Display</h3>
-  <label class="radio"><input type="checkbox" id="setTL"> Show the timeline in the control bar</label>
+  <label class="radio"><input type="checkbox" id="setTL"> Show the timeline: line times beside the transcript and the bar in the control panel</label>
   <h3 style="margin-top:8px">AI</h3>
   <label>Model for translations, explanations and word meanings<select id="aiModel"><option value="gemini-flash-lite-latest">Gemini Flash-Lite (fast)</option><option value="gemini-flash-latest">Gemini Flash (more careful, slower)</option></select></label>
  </div>
