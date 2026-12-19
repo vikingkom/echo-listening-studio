@@ -267,6 +267,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
   <h2 id="impH">New lesson</h2>
   <p class="hint" style="margin:0">Add an audio or video file. Gemini transcribes it and translates every line, and the lesson is kept on this device so it plays offline.</p>
   <label>Audio or video file<input id="fMedia" type="file" accept="audio/*,video/*"></label>
+  <p id="fShared" class="dev" style="margin:0;font-weight:600" hidden></p>
   <div class="two">
    <label>Title<input id="fTitle" placeholder="Podcast episode 12"></label>
    <label>Language<select id="fLang"></select></label>
@@ -1001,18 +1002,34 @@ function fillLangs(){
  $('fLang').innerHTML=(hasKey()?'<option value="auto">Detect automatically</option>':'')+LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join('');
  $('fLang').value=sel;
 }
-function openImport(){$('fMsg').hidden=true;fillLangs();$('mImport').classList.add('open');$('fMedia').focus()}
-$('fMedia').onchange=()=>{const f=$('fMedia').files[0];if(f&&!$('fTitle').value)$('fTitle').value=f.name.replace(/\.[^.]+$/,'')};
+let sharedFile=null; // a file shared to Echo from another app
+function showShared(){const n=$('fShared');n.hidden=!sharedFile;if(sharedFile)n.textContent=`Shared file: ${sharedFile.name} (${(sharedFile.size/1048576).toFixed(1)} MB)`}
+function openImport(){$('fMsg').hidden=true;fillLangs();showShared();$('mImport').classList.add('open');if(!sharedFile)$('fMedia').focus()}
+$('fMedia').onchange=()=>{const f=$('fMedia').files[0];if(f){sharedFile=null;showShared()}if(f&&!$('fTitle').value)$('fTitle').value=f.name.replace(/\.[^.]+$/,'')};
+async function takeShared(){
+ const q=new URLSearchParams(location.search);if(!q.has('shared'))return;
+ history.replaceState(null,'',location.pathname);
+ if(q.get('shared')!=='1')return toast('Echo couldn’t read the shared file. Share an audio or video file.');
+ try{
+  const c=await caches.open('echo-share'),r=await c.match('shared');await c.delete('shared');
+  if(!r)return toast('The shared file wasn’t found. Try sharing it again.');
+  const name=decodeURIComponent(r.headers.get('X-Name')||'shared file'),type=r.headers.get('Content-Type')||'';
+  const f=new File([await r.blob()],name,{type:/^(audio|video)\//.test(type)?type:''});
+  if(f.type&&!/^(audio|video)\//.test(f.type)&&!/\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|mp4|m4v|mov|webm|mkv|3gp)$/i.test(name))return toast('Echo makes lessons from audio and video files.');
+  sharedFile=f;$('fMedia').value='';$('fTitle').value=name.replace(/\.[^.]+$/,'');
+  closeSheet();openImport();
+ }catch(e){toast('Echo couldn’t read the shared file.')}
+}
 $('bImport').onclick=openImport;
-$('fCancel').onclick=()=>$('mImport').classList.remove('open');
+$('fCancel').onclick=()=>{$('mImport').classList.remove('open');sharedFile=null};
 $('fCreate').onclick=async()=>{
  const msg=m=>{$('fMsg').textContent=m;$('fMsg').hidden=false};
- const mf=$('fMedia').files[0];
+ const mf=$('fMedia').files[0]||sharedFile;
  if(!mf)return msg('Choose an audio or video file.');
  if(!hasKey()){$('mImport').classList.remove('open');toast('Add your Gemini API key first: Gemini transcribes the file.');return openSettings()}
  if(!navigator.onLine)return msg(offMsg());
  S.set.lang=$('fLang').value;
- const l={id:'l'+Date.now().toString(36),title:$('fTitle').value.trim()||mf.name.replace(/\.[^.]+$/,''),lang:$('fLang').value,kind:'media',video:/^video/.test(mf.type),cues:[],pos:0,mediaName:mf.name,capt:null};
+ const l={id:'l'+Date.now().toString(36),title:$('fTitle').value.trim()||mf.name.replace(/\.[^.]+$/,''),lang:$('fLang').value,kind:'media',video:/^video/.test(mf.type)||(!mf.type&&/\.(mp4|m4v|mov|webm|mkv|3gp)$/i.test(mf.name)),cues:[],pos:0,mediaName:mf.name,capt:null};
  $('fCreate').disabled=true;$('fCreate').textContent='Creating…';
  try{
   try{await putBlob(l.id,mf)}catch(e){toast('This browser can’t keep the file, so the lesson won’t play offline.')}
@@ -1020,6 +1037,7 @@ $('fCreate').onclick=async()=>{
   S.lessons.push(l);S.cur=l.id;save();
   $('mImport').classList.remove('open');for(const id of['fTitle','fMedia'])$(id).value='';
   await openLesson();
+  sharedFile=null;
   transcribe(l,mf);
  }finally{$('fCreate').disabled=false;$('fCreate').textContent='Create lesson'}
 };
@@ -1049,6 +1067,7 @@ addEventListener('online',()=>{renderLbar();autoTranslate();toast('Back online.'
 addEventListener('offline',()=>{renderLbar();toast('You’re offline. Lessons on this device still play; Gemini needs the internet.')});
 // the app and its files, for offline use and "Add to Home Screen"
 if('serviceWorker' in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+takeShared();
 // speech scoring: the browser's own speech recognition, where it has one
 dict=webDictation();if(dict){wireDict();renderStudy()}
 }
