@@ -84,7 +84,20 @@ a.btnlink:hover{background:var(--bg)}
 .morebody{display:grid;gap:12px;padding-top:6px}
 .morebody .panel{padding:12px 14px}
 .morebody h3{font-size:18px}
-#sEx{white-space:pre-wrap;font-size:16px}
+#sEx{font-size:16px}
+.md{display:grid;gap:6px;line-height:1.5}
+.md p,.md ul{margin:0}
+.md ul{padding-left:20px;display:grid;gap:4px}
+.md h4{font:700 15px/1.3 Outfit,system-ui,sans-serif;margin:6px 0 0;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.wsec{display:grid;gap:2px}
+.wsec>b{font:700 13px/1.3 Outfit,system-ui,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.ask{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.ask .lbl{font-size:13px;color:var(--mute);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:36px;padding:4px 12px;border-radius:18px;font-size:14px;text-align:left;background:var(--bg)}
+.qa{display:grid;gap:10px}
+.qa .q{font-weight:600}
+.qa .a{background:var(--bg);border-radius:10px;padding:10px 12px}
 .wh{display:flex;gap:10px;align-items:center;justify-content:space-between}
 .wh h3{font-size:28px}
 .score{font:700 34px/1 Outfit,system-ui,sans-serif}
@@ -441,7 +454,7 @@ function renderStudy(){
  $('bEx').hidden=$('bTr').hidden=$('bAll').hidden=!sample;
  $('bTr').textContent=c.tr?'Translate again':'Translate';trButton();
  $('aiHint').hidden=!!sample;
- const ex=$('sEx');ex.hidden=!c.ex;ex.textContent=c.ex||'';
+ renderEx(c);
  $('edit').hidden=true;
  $('shOut').innerHTML='';$('shLive').textContent='';
  $('dIn').value='';$('dOut').innerHTML='';
@@ -714,13 +727,42 @@ async function translateLine(){
  }catch(e){aiErr(e)}
  b.disabled=false;b.textContent=c.tr?'Translate again':'Translate';
 }
+// the line explanation, its suggested questions and the question box
+const splitQ=t=>{const i=t.search(/\n\s*QUESTIONS\s*:/i);return i<0?{text:t,qs:[]}:{text:t.slice(0,i).trim(),qs:t.slice(i).replace(/^\s*QUESTIONS\s*:/i,'').split(/\s*\|\s*|\n+/).map(x=>x.replace(/^[-*\d.)\s]+/,'').trim()).filter(Boolean)}};
+function renderEx(c,note){
+ const box=$('sEx'),l=L();
+ if(!note&&box._c===c&&box._ex===c.ex&&box._native===S.set.native)return; // already showing it: keep the questions asked so far
+ box._c=c;box._ex=c.ex;box._native=S.set.native;
+ box.hidden=!c.ex&&!note;if(box.hidden){box.innerHTML='';return}
+ box.innerHTML=(note?`<p class="hint" style="margin:0">${esc(note)}</p>`:'')+`<div class="md">${md(c.ex||'')}</div>`;
+ if(!c.ex)return;
+ const LN=langName(l.lang),N=S.set.native;
+ askBox(box,{chips:c.exQ||[],placeholder:'Ask about this sentence…',
+  prompt:(q,h)=>`You are a friendly ${LN} teacher helping a learner whose language is ${N}. Sentence: "${c.text}".
+Your explanation of it so far:
+${c.ex}${histText(h)}
+
+The learner asks about this sentence: "${q}"
+Answer in ${N}, clearly and briefly (under 170 words), with short ${LN} examples where useful. You may use "- " bullets and **bold**; no other markdown.`});
+}
 async function explainLine(){
- const l=L(),c=l.cues[idx],box=$('sEx'),b=$('bEx');box.hidden=false;box.textContent='Thinking…';b.disabled=true;
+ const l=L(),c=l.cues[idx],box=$('sEx'),b=$('bEx');box.hidden=false;box.innerHTML='<p class="hint" style="margin:0">Thinking…</p>';b.disabled=true;
+ const LN=langName(l.lang),N=S.set.native;
  try{
-  const r=await sample(`You are a friendly ${langName(l.lang)} teacher. A learner whose language is ${S.set.native} is studying this line${c.who?` (said by ${c.who})`:''}:\n\n"${c.text}"\n\nWrite in ${S.set.native}, plain text without markdown or asterisks, under 140 words: 1) a natural translation, 2) the key grammar points, 3) any idioms, slang or cultural notes. Use short lines.`,{onText:({text})=>{if(l.cues[idx]===c)box.textContent=text}});
-  c.ex=r.text.trim();save();if(l.cues[idx]===c)box.textContent=c.ex;
+  const r=await sample(`You are a friendly ${LN} teacher. A learner whose language is ${N} is studying this line${c.who?` (said by ${c.who})`:''}:
+
+"${c.text}"
+
+Write in ${N} (quote ${LN} words as they are), under 300 words, in these sections, each starting with a line "## <heading>" (headings in ${N}):
+1. Translation: a natural translation.
+2. Word by word: a "- " bullet for each important word or phrase of the line, in **bold**: its dictionary form, the form used here (case, tense, person...) and its role, and how it connects to the other words (which word a preposition belongs to and the case it needs, verb parts that belong together, agreement, separable verbs).
+3. Grammar: the rules this line shows (word order, cases, tenses, constructions), each explained in one or two sentences with how it applies here.
+4. Notes: idioms, register, slang or cultural notes. Leave this section out if there is nothing useful.
+Use only "## " headings, "- " bullets and **bold**; no other markdown.
+At the very end, on its own line, write "QUESTIONS:" followed by three short follow-up questions in ${N} the learner might ask about this line, separated by " | ".`,{onText:({text})=>{if(l.cues[idx]===c){box.innerHTML='<div class="md">'+md(splitQ(text).text)+'</div>'}}});
+  const sp=splitQ(r.text.trim());c.ex=sp.text;c.exQ=sp.qs.slice(0,4);save();if(l.cues[idx]===c)renderEx(c);
  }catch(e){
-  box.hidden=false;box.textContent=(e?.message||'Gemini couldn’t answer.')+(c.ex?'\n\n'+c.ex:'');
+  if(l.cues[idx]===c)renderEx(c,e?.message||'Gemini couldn’t answer.');
  }
  b.disabled=false;
 }
@@ -763,6 +805,44 @@ async function translateAll(){
  const l=L();if(!S.set.showTr){S.set.showTr=true;save();syncToggles();renderTx()}
  await translateLesson(l,{force:!l.cues.some(needsTr)});
 }
+// a little markdown from Gemini: ## headings, - bullets, **bold**
+function md(t){
+ const inl=x=>esc(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g,'$1<i>$2</i>');
+ let h='',ul=false;
+ for(const raw of String(t||'').split('\n')){
+  const ln=raw.trim(),li=ln.match(/^(?:[-*•]|\d+[.)])\s+(.*)/),hd=ln.match(/^#{1,4}\s+(.*)/);
+  if(li){if(!ul){h+='<ul>';ul=true}h+='<li>'+inl(li[1])+'</li>';continue}
+  if(ul){h+='</ul>';ul=false}
+  if(hd)h+='<h4>'+inl(hd[1].replace(/:$/,''))+'</h4>';else if(ln)h+='<p>'+inl(ln)+'</p>';
+ }
+ return h+(ul?'</ul>':'');
+}
+// suggested follow-up questions and a question box, under a word or a line explanation
+function askBox(host,{chips,placeholder,prompt}){
+ const box=document.createElement('div');box.className='ask';
+ box.innerHTML=`<div class="lbl">Explore further</div><div class="chips"></div><div class="qa"></div><div class="row2"><input placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" autocomplete="off"><button>Ask</button></div>`;
+ host.appendChild(box);
+ const hist=[],qa=box.querySelector('.qa'),inp=box.querySelector('input'),btn=box.querySelector('.row2 button'),ch=box.querySelector('.chips');
+ const setChips=list=>{ch.innerHTML='';for(const q of (list||[]).filter(Boolean).slice(0,4)){const b=document.createElement('button');b.textContent=q;b.onclick=()=>ask(q);ch.appendChild(b)}};
+ async function ask(q){
+  q=String(q||'').trim();if(!q||btn.disabled)return;
+  if(!sample)return toast('Questions use Gemini: add your API key in Settings.');
+  [...ch.children].forEach(b=>{if(b.textContent===q)b.remove()});
+  inp.value='';btn.disabled=true;
+  const item=document.createElement('div');item.innerHTML=`<div class="q">${esc(q)}</div><div class="a md">Thinking…</div>`;qa.appendChild(item);
+  const a=item.querySelector('.a');
+  try{
+   const r=await sample(prompt(q,hist),{onText:({text})=>{a.innerHTML=md(text)}});
+   a.innerHTML=md(r.text);hist.push({q,a:r.text.trim()});
+  }catch(e){a.textContent=e?.message||'Gemini couldn’t answer.'}
+  btn.disabled=false;
+ }
+ btn.onclick=()=>ask(inp.value);inp.onkeydown=e=>{if(e.key==='Enter')ask(inp.value)};
+ setChips(chips);
+ return {setChips};
+}
+const histText=h=>h.length?'\n\nEarlier in this conversation:\n'+h.map(x=>`Q: ${x.q}\nA: ${x.a}`).join('\n'):'';
+
 let curW=null;
 async function lookup(w,i,k){
  const l=L(),c=l.cues[i];
@@ -770,17 +850,34 @@ async function lookup(w,i,k){
  const sw=k!=null?$('sLine').querySelectorAll('.w')[k]:null;if(sw)sw.classList.add('sel');
  const o={id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,lemma:'',pos:'',meaning:'',note:'',sentence:c.text,lang:l.lang,lesson:l.title,added:Date.now()};curW=o;
  const box=$('word');box.hidden=false;openSheet();requestAnimationFrame(()=>{const st=$('study');if(phone())st.scrollTop=0;else box.scrollIntoView({block:'nearest',behavior:'smooth'})});
- box.innerHTML=`<div class="wh"><h3 lang="${esc(l.lang)}">${esc(w)}</h3><button id="wSay" aria-label="Hear the word"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Hear</button></div><div id="wHead" class="hint"></div><div id="wMean" style="font-weight:600"></div><div id="wNote" class="hint"></div><div class="btns"><button id="wSave" class="pri">Save word</button><button id="wX">Close</button></div>`;
+ box.innerHTML=`<div class="wh"><h3 lang="${esc(l.lang)}">${esc(w)}</h3><button id="wSay" aria-label="Hear the word"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Hear</button></div><div id="wHead" class="hint"></div><div id="wMean" style="font-weight:600"></div><div id="wInfo" class="md"></div><div id="wAsk"></div><div class="btns"><button id="wSave" class="pri">Save word</button><button id="wX">Close</button></div>`;
  $('wHead').innerHTML=sample?'Looking it up…':'Meanings come from Gemini: <button class="linkish" data-a="set">add your API key</button>. You can still save the word with its sentence.';
  if(S.vocab.some(v=>v.lang===l.lang&&v.word.toLowerCase()===w.toLowerCase())){$('wSave').textContent='Saved';$('wSave').disabled=true}
  if(!sample)return;
  if(!navigator.onLine){$('wHead').textContent='You’re offline: meanings need the internet. You can still save the word with its sentence.';return}
  try{
-  const r=await sample.json(`A learner of ${langName(l.lang)} tapped the word "${w}" in this sentence: "${c.text}". Answer in ${S.set.native}. Return only JSON: {"lemma": "dictionary form", "pos": "part of speech", "meaning": "short meaning in this context", "note": "one short usage, conjugation or grammar note"}`);
+  const LN=langName(l.lang),N=S.set.native;
+  const r=await sample.json(`You are a ${LN} teacher. A learner whose language is ${N} tapped the word "${w}" in this sentence: "${c.text}"
+Explain how this word works in THIS sentence. Write every value in ${N}; quote ${LN} words as they are. Return only JSON:
+{"lemma": "dictionary form (for nouns with article and plural, for verbs the infinitive plus key forms)",
+ "pos": "part of speech",
+ "meaning": "short meaning in this context",
+ "form": "the exact form used here (case, gender, number, tense, person, mood, comparison...) and why the sentence needs that form",
+ "partners": "words in this sentence that belong with it: a preposition it takes or that governs it (and the case that preposition needs), particles or verb parts, an article, a fixed phrase. Empty string if none",
+ "grammar": "the important grammar rules for this word here, e.g. separable or reflexive verb, verb position, case after a preposition, agreement, word order; 1 to 3 short sentences",
+ "explore": ["three short follow-up questions the learner could ask next about this word, in ${N}"]}`);
   if(curW!==o)return;
-  for(const k of ['lemma','pos','meaning','note'])o[k]=String(r?.[k]??'');
+  for(const k of ['lemma','pos','meaning','form','partners','grammar'])o[k]=String(r?.[k]??'').trim();
+  o.note=[o.form,o.partners,o.grammar].filter(Boolean).join(' ');
   $('wHead').textContent=[o.lemma&&o.lemma.toLowerCase()!==w.toLowerCase()?o.lemma:'',o.pos].filter(Boolean).join(' · ');
-  $('wMean').textContent=o.meaning;$('wNote').textContent=o.note;
+  $('wMean').textContent=o.meaning;
+  $('wInfo').innerHTML=[['In this sentence',o.form],['Goes with',o.partners],['Grammar',o.grammar]].filter(x=>x[1]).map(([h,t])=>`<div class="wsec"><b>${h}</b><div>${md(t).replace(/^<p>|<\/p>$/g,'')}</div></div>`).join('');
+  const info=()=>`Word: "${w}" (${[o.lemma,o.pos].filter(Boolean).join(', ')}), meaning here: ${o.meaning}.`;
+  askBox($('wAsk'),{chips:Array.isArray(r?.explore)?r.explore.map(String):[],placeholder:'Ask about this word…',
+   prompt:(q,h)=>`You are a friendly ${LN} teacher helping a learner whose language is ${N}. Sentence: "${c.text}". ${info()}${histText(h)}
+
+The learner asks about this word: "${q}"
+Answer in ${N}, clearly and briefly (under 150 words), with short ${LN} examples where useful. You may use "- " bullets and **bold**; no other markdown.`});
  }catch(e){if(curW===o)$('wHead').textContent=e?.message||'Couldn’t look it up.'}
 }
 
