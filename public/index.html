@@ -97,13 +97,13 @@ a.btnlink:hover{background:var(--bg)}
 .ef{display:grid;gap:8px}
 .ef label{font-size:14px;color:var(--mute);display:grid;gap:4px}
 footer{background:var(--blue);color:#fff;padding:8px max(16px,2vw) calc(10px + env(safe-area-inset-bottom,0px))}
-#tl{position:relative;height:34px;margin-bottom:6px;cursor:pointer}
+#tl{position:relative;height:34px;margin-bottom:6px;cursor:pointer;overflow:hidden}
 body:not(.tl) #tl,body:not(.times) .row>.t{display:none}
 body:not(.times) .row{grid-template-columns:minmax(0,1fr)!important}
 #segs{position:absolute;inset:0}
 .seg{position:absolute;top:8px;bottom:8px;background:rgba(255,255,255,.3);border-radius:4px}
 .seg.on{background:var(--hot);top:4px;bottom:4px}
-#head{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
+#head{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;pointer-events:none}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 footer button,footer select{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
@@ -154,8 +154,9 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
  #fTr{font-size:15px;padding:0 2px 6px}
  .ctl{gap:6px}
  .ctl>.grp:first-child{width:100%;justify-content:center}
- .ctl>.grp:nth-child(2){width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
- .ctl>.grp:nth-child(2)>*{flex:none;min-height:40px;padding:0 10px;font-size:15px}
+ .ctl>.grp:nth-child(2){width:100%;flex-wrap:wrap;justify-content:center;gap:6px}
+ .ctl>.grp:nth-child(2)>*{flex:0 1 auto;min-height:36px;padding:0 10px;font-size:14px}
+ .ctl>.grp:nth-child(2)>select{padding:0 6px}
  #time{width:100%;text-align:center;margin:0;font-size:12px}
  .two{grid-template-columns:minmax(0,1fr)}
  #toast{bottom:170px}
@@ -386,7 +387,7 @@ function renderTx(){
  if(!l.cues.length){tx.innerHTML=`<div class="empty"><h2>${l.job?'Working on the transcript':'No transcript yet'}</h2><p class="hint" style="margin:0">${l.job?'The lines appear here as soon as they’re ready. You can already play the audio.':'Use Transcribe above to make one with Gemini.'}</p></div>`;return}
  tx.innerHTML=l.cues.map((c,i)=>`<div class="row${i===idx?' on':''}" data-i="${i}"><div class="t">${l.kind==='media'?fmt(c.start):i+1}</div><div>${c.who?`<div class="who">${esc(c.who)}</div>`:''}<div class="s" lang="${esc(l.lang)}">${words(c.text,l.lang,l.kind==='media'?c:null)}</div></div></div>`).join('');
 }
-function total(){const l=L();if(!l||!l.cues.length)return 1;return l.kind==='media'?(isFinite(media.duration)&&media.duration>0?media.duration:l.cues.at(-1).end||1):l.cues.length}
+function total(){const l=L();if(!l||!l.cues.length)return 1;if(l.kind!=='media')return l.cues.length;const e=Math.max(...l.cues.map(c=>c.end||0),1);return isFinite(media.duration)&&media.duration>0?Math.max(media.duration,e):e}
 function drawTL(){
  const l=L(),segs=$('segs');
  if(!l||!l.cues.length){segs.innerHTML='';$('head').hidden=true;return}
