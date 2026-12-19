@@ -13,7 +13,11 @@ On a phone, use **Add to Home Screen** (iPhone: Share › Add to Home Screen; An
 ## What it does
 
 - **Lessons:**
-  - **A YouTube link:** the video streams in YouTube's player, and Gemini transcribes it straight from YouTube.
+  - **A YouTube link**, played one of three ways:
+    - **Stream:** in YouTube's player, needs the internet.
+    - **Download the video**, or **download the audio only:** the file is saved on the device and plays offline. This needs the download helper (below).
+
+    Gemini transcribes the lesson: from the saved audio file when there is one (faster and more exact), otherwise straight from YouTube. A lesson can switch later with Download audio, Download video or Stream instead.
   - **An audio or video file:** the file stays on the device and plays offline. Gemini gets a copy to transcribe, which Echo deletes from Gemini afterwards.
   - **Subtitles (.srt, .vtt) or pasted text:** with or without media. Text with no media is read aloud by the browser's voices.
 - **When a lesson is created:** every line is translated into your "Explain in" language. With **Translation** on, the current line shows its translation.
@@ -24,9 +28,28 @@ On a phone, use **Add to Home Screen** (iPhone: Share › Add to Home Screen; An
 
 ## Offline
 
-Once the app has been opened, it opens again without the internet. Lessons made from your own files play offline, with their transcripts and translations. YouTube lessons and anything that asks Gemini need the internet; Echo says so instead of failing quietly.
+Once the app has been opened, it opens again without the internet. Lessons made from your own files, and downloaded YouTube lessons, play offline, with their transcripts and translations. Streamed YouTube lessons and anything that asks Gemini need the internet; Echo says so instead of failing quietly.
 
 Lessons, saved words and the key are stored in this browser (localStorage and IndexedDB). They don't sync between devices.
+
+## The download helper
+
+A web page can't download from YouTube by itself, so downloads go through a small helper in `helper/`, which runs yt-dlp and FFmpeg. Echo asks it for the file, then saves the file on the device. The helper keeps nothing: each file is deleted once Echo has fetched it, or after an hour.
+
+- **What it returns:** audio as M4A, and video up to 720p as H.264 MP4, both of which play on phones.
+- **Token:** every request needs `ECHO_HELPER_TOKEN`, so others can't use it.
+- **Who can call it:** it only answers pages from `ALLOW_ORIGINS`, which defaults to the GitHub Pages site and localhost.
+- **Terms:** downloading from YouTube is against YouTube's Terms of Service.
+
+Run it on this computer (needs yt-dlp and FFmpeg):
+
+```powershell
+$env:ECHO_HELPER_TOKEN = "<a long random secret>"; npm run helper
+```
+
+Then in Echo, under **Settings → Download helper**, enter its address and the token. `http://localhost:8787` works only in a browser on the same computer.
+
+A phone needs the helper at an **https://** address: either a tunnel to this computer (for example Cloudflare Tunnel), or a server running `helper/Dockerfile` with `ECHO_HELPER_TOKEN` set and `HOST=0.0.0.0`. YouTube often blocks downloads from servers in data centres ("confirm you're not a bot"), so a home connection works more reliably.
 
 ## Limits
 
@@ -58,3 +81,4 @@ git push origin main; git push origin "$(git subtree split --prefix public main)
 - `public/sw.js`: the service worker that keeps the app available offline.
 - `public/manifest.webmanifest` and the icons: for installing it on a phone.
 - `serve.js`: a small file server for trying it locally.
+- `helper/server.js` and `helper/Dockerfile`: the download helper.

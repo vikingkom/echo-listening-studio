@@ -4,7 +4,8 @@
   "private": true,
   "description": "Language-learning listening and shadowing app that runs in the browser, with Gemini for transcription, translations and explanations.",
   "scripts": {
-    "start": "node serve.js"
+    "start": "node serve.js",
+    "helper": "node helper/server.js"
   },
   "engines": {
     "node": ">=20"
