@@ -125,7 +125,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
 .dev{color:var(--ok)}
 /* phones: the transcript fills the screen, the study panel is a sheet that slides up */
 @media(max-width:860px){
- body{height:100dvh}
+ body{height:100vh;height:100dvh}
  header{padding:max(6px,env(safe-area-inset-top)) 10px 6px;gap:6px}
  header h1{font-size:20px;margin-right:0}
  header h1 svg{width:24px!important;height:24px!important}
@@ -138,8 +138,9 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
  #tx{padding:6px 6px 40px}
  .row{grid-template-columns:2.2em minmax(0,1fr);padding:8px;gap:4px}
  .s{font-size:18px}
- #study{position:fixed;left:0;right:0;bottom:0;top:10dvh;z-index:15;background:var(--bg);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.25);transform:translateY(105%);transition:transform .25s;padding:0 16px calc(30px + env(safe-area-inset-bottom,0px));visibility:hidden}
- body.sheet #study{transform:none;visibility:visible}
+ #study{position:fixed;left:0;right:0;bottom:0;top:10vh;top:10dvh;z-index:15;background:var(--bg);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.25);padding:0 16px calc(30px + env(safe-area-inset-bottom,0px));display:none!important;-webkit-overflow-scrolling:touch}
+ body.sheet #study{display:flex!important;animation:sheetUp .22s ease-out}
+ @keyframes sheetUp{from{transform:translateY(40%);opacity:.4}to{transform:none;opacity:1}}
  .mob{display:inline-flex!important}
  .sheetbar{display:flex!important;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--bg);padding:12px 0 8px;z-index:1;border-bottom:1px solid var(--line)}
  footer{padding:6px 10px calc(8px + env(safe-area-inset-bottom,0px))}
@@ -152,7 +153,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
  .two{grid-template-columns:minmax(0,1fr)}
  #toast{bottom:170px}
 }
-@media(prefers-reduced-motion:reduce){#study{transition:none}}
+@media(prefers-reduced-motion:reduce){#study{animation:none!important}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
@@ -308,6 +309,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
 <div id="toast" hidden role="status"></div>
 
 <script>
+addEventListener('error',e=>{const t=document.getElementById('toast');if(!t||!e.message)return;t.textContent='Echo hit an error: '+e.message+(e.lineno?' (line '+e.lineno+')':'');t.hidden=false;clearTimeout(t._e);t._e=setTimeout(()=>t.hidden=true,12000)});
 {
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -600,7 +602,7 @@ function attach(b,l){
 const phone=()=>matchMedia('(max-width:860px)').matches;
 function openSheet(){if(phone())document.body.classList.add('sheet')}
 function closeSheet(){document.body.classList.remove('sheet')}
-$('bStudy').onclick=()=>document.body.classList.contains('sheet')?closeSheet():openSheet();
+$('bStudy').onclick=()=>document.body.classList.toggle('sheet');
 $('bStudyX').onclick=closeSheet;
 
 // ---- lessons on this device (with the Echo server) ----
