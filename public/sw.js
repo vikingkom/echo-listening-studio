@@ -4,7 +4,7 @@
 //   and video players ask for), else from the network.
 // - /api/…: always the network; the page handles being offline.
 // Paths are relative to where Echo is served: "/" on the Echo server, "/<repo>/" on GitHub Pages.
-const SHELL = 'echo-shell-v2', MEDIA = 'echo-media', FONTS = 'echo-fonts';
+const SHELL = 'echo-shell-v3', MEDIA = 'echo-media', FONTS = 'echo-fonts';
 const ROOT = new URL('./', self.location).pathname;
 const SHELL_FILES = ['', 'manifest.webmanifest', 'gemini.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map(f => ROOT + f);
 
@@ -37,7 +37,8 @@ async function mediaResponse(req) {
 async function shell(req) {
   const c = await caches.open(SHELL), page = req.mode === 'navigate';
   try {
-    const r = await fetch(req);
+    // always ask the host for the newest copy (GitHub Pages lets browsers keep files for 10 minutes)
+    const r = await fetch(page ? req.url : req, { cache: 'no-cache' });
     if (r.ok && r.type === 'basic') c.put(page ? ROOT : req, r.clone());
     return r;
   } catch (err) {
