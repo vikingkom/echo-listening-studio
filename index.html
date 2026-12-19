@@ -63,6 +63,7 @@ a.btnlink:hover{background:var(--bg)}
 .w{border-radius:4px;cursor:pointer}
 .w:hover{background:color-mix(in srgb,var(--hot) 24%,transparent)}
 .w.spk{background:color-mix(in srgb,var(--hot) 32%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--hot) 32%,transparent)}
+.w.sel{background:color-mix(in srgb,var(--blue) 22%,transparent);outline:2px solid var(--blue);outline-offset:1px}
 .w.saved{text-decoration:underline 2px var(--hot);text-underline-offset:5px}
 .empty{padding:40px 12px;display:grid;gap:14px;justify-items:start;max-width:520px}
 .empty h2{font-size:32px}
@@ -88,6 +89,7 @@ a.btnlink:hover{background:var(--bg)}
 .ef label{font-size:14px;color:var(--mute);display:grid;gap:4px}
 footer{background:var(--blue);color:#fff;padding:8px max(16px,2vw) calc(10px + env(safe-area-inset-bottom,0px))}
 #tl{position:relative;height:34px;margin-bottom:6px;cursor:pointer}
+body:not(.tl) #tl{display:none}
 #segs{position:absolute;inset:0}
 .seg{position:absolute;top:8px;bottom:8px;background:rgba(255,255,255,.3);border-radius:4px}
 .seg.on{background:var(--hot);top:4px;bottom:4px}
@@ -171,11 +173,12 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
   <div id="reattach" hidden><span id="raMsg"></span><button id="bRa">Choose file</button><input id="fRa" type="file" accept="audio/*,video/*" hidden></div>
   <div id="tx" aria-label="Transcript"></div>
  </section>
- <section id="study" aria-label="Study panel">
-  <div class="sheetbar mob"><h3>Study</h3><button id="bStudyX">Close</button></div>
+ <section id="study" aria-label="Explain panel">
+  <div class="sheetbar mob"><h3>Explain</h3><button id="bStudyX">Close</button></div>
   <div id="sMeta"><span id="sPos"></span><label class="hint">Explain in <select id="native" aria-label="Explanation language"></select></label></div>
   <div id="sLine"></div>
   <div id="sTr"></div>
+  <div id="word" class="panel" hidden></div>
   <div class="btns" id="aiBtns"><button id="bTr">Translate</button><button id="bEx">Explain</button><button id="bAll">Translate all lines</button><button id="bEdit">Edit line</button></div>
   <p class="hint" id="aiHint" hidden>Translations, explanations and word meanings use Gemini. <button class="linkish" id="bKeyHint">Add your Gemini API key</button> in Settings.</p>
   <div id="sEx" class="panel" hidden></div>
@@ -191,7 +194,6 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
     <div class="btns"><button id="eSave" class="pri">Save line</button><button id="eCancel">Cancel</button><button id="eDelLine">Delete line</button></div>
    </div>
   </div>
-  <div id="word" class="panel" hidden></div>
   <div class="panel">
    <h3>Shadow it</h3>
    <p class="hint" style="margin:0" id="shHint">Play the line, then say it back. Echo scores the words it heard.</p>
@@ -216,7 +218,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
    <button id="bRe" aria-label="Replay line" title="Replay line (↑)"><svg class="i" viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
    <button id="play" aria-label="Play" title="Play / pause (Space)"><svg class="i" viewBox="0 0 24 24"><path id="playIc" d="M8 5v14l11-7z"/></svg></button>
    <button id="bNext" aria-label="Next line" title="Next line (→)"><svg class="i" viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
-   <button id="bStudy" class="mob" aria-label="Open the study panel">Study</button>
+   <button id="bStudy" class="mob" aria-label="Open the explain panel">Explain</button>
   </div>
   <div class="grp">
    <button id="tVid" aria-pressed="true" title="Show or hide the video (V)" hidden>Video</button>
@@ -252,6 +254,8 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
   <label>Gemini API key<input id="gkKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key"></label>
   <p id="gkMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
   <div class="btns"><button id="gkSave" class="pri">Check and save key</button><button id="gkRemove" hidden>Remove key</button></div>
+  <h3 style="margin-top:8px">Display</h3>
+  <label class="radio"><input type="checkbox" id="setTL"> Show the timeline in the control bar</label>
   <h3 style="margin-top:8px">AI</h3>
   <label>Model for translations, explanations and word meanings<select id="aiModel"><option value="gemini-flash-lite-latest">Gemini Flash-Lite (fast)</option><option value="gemini-flash-latest">Gemini Flash (more careful, slower)</option></select></label>
  </div>
@@ -306,7 +310,7 @@ try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 if(!S||!Array.isArray(S.lessons))S={lessons:[],cur:null,vocab:[],set:{}};
 if(!Array.isArray(S.vocab))S.vocab=[];
 if(!S.demoGone&&!S.lessons.some(l=>l.id===DEMO.id))S.lessons.unshift(structuredClone(DEMO));
-S.set=Object.assign({rate:1,loop:false,auto:false,hide:false,showTr:true,showVid:true,native:'English'},S.set||{});
+S.set=Object.assign({rate:1,loop:false,auto:false,hide:false,showTr:true,showVid:true,showTL:false,native:'English'},S.set||{});
 if(!S.lessons.some(l=>l.id===S.cur))S.cur=S.lessons[0]?.id||null;
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const L=()=>S.lessons.find(l=>l.id===S.cur);
@@ -634,6 +638,9 @@ function pickAI(){
  renderStudy();renderLbar();fillLangs();autoTranslate();
 }
 $('aiModel').onchange=()=>{S.set.gemModel=$('aiModel').value;save()};
+function syncTL(){document.body.classList.toggle('tl',!!S.set.showTL);$('setTL').checked=!!S.set.showTL}
+$('setTL').onchange=()=>{S.set.showTL=$('setTL').checked;save();syncTL();drawTL()};
+syncTL();
 // Settings
 function openSettings(){
  closeSheet();$('gkMsg').hidden=true;$('gkKey').value='';$('gkRemove').hidden=!hasKey();
@@ -733,10 +740,12 @@ async function translateAll(){
  await translateLesson(l,{force:!l.cues.some(needsTr)});
 }
 let curW=null;
-async function lookup(w,i){
+async function lookup(w,i,k){
  const l=L(),c=l.cues[i];
+ $('sLine').querySelectorAll('.w.sel').forEach(x=>x.classList.remove('sel'));
+ const sw=k!=null?$('sLine').querySelectorAll('.w')[k]:null;if(sw)sw.classList.add('sel');
  const o={id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,lemma:'',pos:'',meaning:'',note:'',sentence:c.text,lang:l.lang,lesson:l.title,added:Date.now()};curW=o;
- const box=$('word');box.hidden=false;openSheet();
+ const box=$('word');box.hidden=false;openSheet();requestAnimationFrame(()=>{const st=$('study');if(phone())st.scrollTop=0;else box.scrollIntoView({block:'nearest',behavior:'smooth'})});
  box.innerHTML=`<div class="wh"><h3 lang="${esc(l.lang)}">${esc(w)}</h3><button id="wSay" aria-label="Hear the word"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Hear</button></div><div id="wHead" class="hint"></div><div id="wMean" style="font-weight:600"></div><div id="wNote" class="hint"></div><div class="btns"><button id="wSave" class="pri">Save word</button><button id="wX">Close</button></div>`;
  $('wHead').innerHTML=sample?'Looking it up…':'Meanings come from Gemini: <button class="linkish" data-a="set">add your API key</button>. You can still save the word with its sentence.';
  if(S.vocab.some(v=>v.lang===l.lang&&v.word.toLowerCase()===w.toLowerCase())){$('wSave').textContent='Saved';$('wSave').disabled=true}
@@ -795,13 +804,13 @@ $('tx').addEventListener('click',e=>{
  const r=e.target.closest('.row');if(!r)return;const i=+r.dataset.i;
  const w=e.target.closest('.w');
  if(S.set.hide&&!r.classList.contains('peek')){r.classList.add('peek');go(i,true);return}
- if(w){if(i!==idx)go(i,false);lookup(w.dataset.w,i);return}
+ if(w){if(i!==idx)go(i,false);lookup(w.dataset.w,i,[...r.querySelectorAll('.w')].indexOf(w));return}
  go(i,true);
 });
-$('sLine').addEventListener('click',e=>{const w=e.target.closest('.w');if(w)lookup(w.dataset.w,idx)});
+$('sLine').addEventListener('click',e=>{const w=e.target.closest('.w');if(w)lookup(w.dataset.w,idx,[...$('sLine').querySelectorAll('.w')].indexOf(w))});
 $('word').addEventListener('click',e=>{
  const id=e.target.closest('button')?.id;
- if(id==='wX'){$('word').hidden=true;curW=null}
+ if(id==='wX'){$('word').hidden=true;curW=null;$('sLine').querySelectorAll('.w.sel').forEach(x=>x.classList.remove('sel'))}
  if(e.target.closest('[data-a=set]'))openSettings();
  if(id==='wSay'&&curW){stopAll();say(curW.word).catch(()=>{})}
  if(id==='wSave'&&curW){S.vocab.push(curW);save();syncToggles();$('wSave').textContent='Saved';$('wSave').disabled=true;renderTx();const l=L();$('sLine').innerHTML=words(l.cues[idx].text,l.lang);toast('Saved to your words.')}
