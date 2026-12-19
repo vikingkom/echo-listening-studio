@@ -170,6 +170,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
  <section id="stage">
   <video id="media" playsinline preload="metadata"></video>
   <div id="ytBox" hidden><div id="yt"></div></div>
+  <div id="gkBar" class="note" hidden><div class="grow"><b>Add your Gemini API key</b><br><span class="hint">It transcribes your files and YouTube videos, and answers word meanings, explanations and translations. Get one free at aistudio.google.com.</span></div><button class="pri" data-a="gemini">Add key</button></div>
   <div id="lbar" class="note" hidden></div>
   <div id="reattach" hidden><span id="raMsg"></span><button id="bRa">Choose file</button><input id="fRa" type="file" accept="audio/*,video/*" hidden></div>
   <div id="tx" aria-label="Transcript"></div>
@@ -283,7 +284,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
  <div class="card">
   <h2 id="gkH">Gemini</h2>
   <p class="hint" style="margin:0" id="gkTxt">Paste a Gemini API key from Google AI Studio (aistudio.google.com, under Get API key). Echo checks it with Google, then keeps it on the Echo server only, in <code>data/gemini.key</code>. Gemini then transcribes audio and YouTube videos, and answers explanations, word lookups and translations (DeepL still translates when it’s set up).</p>
-  <label>Gemini API key<input id="gkKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
+  <label>Gemini API key<input id="gkKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key"></label>
   <p id="gkMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
   <div class="btns"><button id="gkSave" class="pri">Check and save</button><button id="gkRemove" hidden>Remove key</button><button id="gkCancel">Cancel</button></div>
  </div>
@@ -962,6 +963,7 @@ $('dkRemove').onclick=()=>saveDeeplKey('');
 // ---- Gemini (through the Echo server): transcription and AI ----
 function renderGemini(){
  const g=API?.gemini,el=$('gmInfo');
+ $('gkBar').hidden=!(soloOK()&&!EchoGemini.key);
  if(soloOK()){el.hidden=false;el.innerHTML=EchoGemini.key?'Gemini is set up in this browser <button class="linkish" data-a="gemini">Change key</button>':'Gemini: <button class="linkish" data-a="gemini">add your API key</button> for transcription, word meanings and translations';return}
  if(!API||API.stale){el.hidden=true;return}
  el.hidden=false;
@@ -969,7 +971,7 @@ function renderGemini(){
   :g.fromServer?`Gemini is set up on the server (${esc(g.model)})`
   :`Gemini is set up (${esc(g.model)}) <button class="linkish" data-a="gemini">Change key</button>`;
 }
-$('gmInfo').addEventListener('click',e=>{if(e.target.closest('[data-a=gemini]')){
+for(const id of['gmInfo','gkBar'])$(id).addEventListener('click',e=>{if(e.target.closest('[data-a=gemini]')){closeSheet();
  $('gkMsg').hidden=true;$('gkKey').value='';$('gkRemove').hidden=soloOK()?!EchoGemini.key:!API?.gemini;
  if(soloOK())$('gkTxt').textContent='Paste a Gemini API key from Google AI Studio (aistudio.google.com, under Get API key). A key from a project without billing uses the free tier. Echo checks it with Google, then keeps it in this browser only; this page sends it nowhere but Google. Gemini then transcribes your files and YouTube videos, and answers word lookups, explanations and translations.';
  $('mGemini').classList.add('open');$('gkKey').focus()}});
