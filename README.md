@@ -12,6 +12,8 @@ On a phone, use **Add to Home Screen** (iPhone: Share › Add to Home Screen; An
 
 On Android, once Echo is installed, it appears in the **Share** menu of other apps: share an audio or video file to Echo and it opens New lesson with that file. (iPhone does not let web apps receive shared files; pick the file in New lesson instead.)
 
+**Lessons** (top left) opens your catalog: each lesson shows a picture (a frame from the video, or a coloured tile for audio), its length, how far you have got, and the date you added it. Tap a lesson to open it, or the bin to delete it.
+
 ## What it does
 
 - **Lessons:** add an audio or video file. It stays on the device and plays offline. Gemini gets a copy to transcribe, which Echo deletes from Gemini afterwards.
