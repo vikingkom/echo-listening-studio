@@ -15,7 +15,7 @@ On a phone, use **Add to Home Screen** (iPhone: Share › Add to Home Screen; An
 - **Lessons:** add an audio or video file. It stays on the device and plays offline. Gemini gets a copy to transcribe, which Echo deletes from Gemini afterwards.
 - **When a lesson is created:** Gemini transcribes it, then every line is translated into your "Explain in" language. Both are kept on the device. With **Translation** on, the current line shows its translation.
 - **Tap a word** for its meaning in that sentence, and save it to **Words** (Copy all pastes into a spreadsheet or flashcard app).
-- **Explain panel:** tap a word for its meaning; Translate, Explain (grammar, idioms), Edit line, a speech-scoring drill (where the browser has speech recognition, such as Chrome or Safari) and a writing drill. On a phone it opens with **Explain**, or by tapping a word. The timeline can be turned on in Settings.
+- **Explain panel:** tap a word for its meaning; Translate, Explain (grammar, idioms), Edit line, a speech-scoring drill (where the browser has speech recognition, such as Chrome or Safari) and a writing drill. On a phone it opens with **Explain**, or by tapping a word. Line times and the timeline bar can each be turned on in Settings.
 - **Settings:**
   - **Model:** Gemini Flash-Lite (fast, the default) or Flash (more careful, slower). Transcription uses Gemini's transcription model, or Flash when that isn't available.
 
