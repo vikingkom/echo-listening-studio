@@ -42,9 +42,7 @@ main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);min-height
 video{width:100%;max-height:34vh;background:#000;display:block}
 #stage:not(.vid) video{display:none}
 #reattach,.note{margin:12px max(16px,2vw) 0;padding:12px 14px;border-radius:12px;background:var(--soft);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-#ytBox{width:100%;aspect-ratio:16/9;max-height:34vh;background:#000}
 button.linkish{background:none;border:0;padding:0;min-height:0;color:light-dark(#2440e6,#9fb0ff);text-decoration:underline;font:inherit;cursor:pointer}
-#ytBox iframe{width:100%;height:100%;border:0;display:block}
 .grow{flex:1 1 220px}
 .bar{height:8px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--blue);border-radius:4px;transition:width .4s}
@@ -105,8 +103,6 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
 #play:hover{background:#fff;filter:brightness(.95)}
 #play svg{width:28px;height:28px}
 #time{margin-left:auto;font-variant-numeric:tabular-nums;font-size:14px;opacity:.9}
-#syncBar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.14)}
-#syncBar b{font-weight:600}
 .modal{position:fixed;inset:0;background:rgba(10,12,30,.55);display:none;place-items:center;padding:16px;z-index:20}
 .modal.open{display:grid}
 .card{background:var(--bg);color:var(--ink);border-radius:16px;max-width:640px;width:100%;max-height:92vh;overflow:auto;padding:22px;display:grid;gap:14px}
@@ -132,7 +128,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
  header button{min-height:40px;padding:0 10px}
  main{display:block;min-height:0}
  #stage{border-right:0;height:100%}
- video,#ytBox{max-height:28vh}
+ video{max-height:28vh}
  #reattach,.note{margin:8px 10px 0;padding:10px 12px}
  #tx{padding:6px 6px 40px}
  .row{grid-template-columns:2.2em minmax(0,1fr);padding:8px;gap:4px}
@@ -170,8 +166,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
 <main>
  <section id="stage">
   <video id="media" playsinline preload="metadata"></video>
-  <div id="ytBox" hidden><div id="yt"></div></div>
-  <div id="gkBar" class="note" hidden><div class="grow"><b>Add your Gemini API key</b><br><span class="hint">It transcribes your files and YouTube videos, and answers word meanings, explanations and translations. Get one free at aistudio.google.com.</span></div><button class="pri" id="bKeyBar">Add key</button></div>
+  <div id="gkBar" class="note" hidden><div class="grow"><b>Add your Gemini API key</b><br><span class="hint">It transcribes your audio and video files, and answers word meanings, explanations and translations. Get one free at aistudio.google.com.</span></div><button class="pri" id="bKeyBar">Add key</button></div>
   <div id="lbar" class="note" hidden></div>
   <div id="reattach" hidden><span id="raMsg"></span><button id="bRa">Choose file</button><input id="fRa" type="file" accept="audio/*,video/*" hidden></div>
   <div id="tx" aria-label="Transcript"></div>
@@ -193,7 +188,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
      <label>Starts (seconds)<span class="row2"><input id="eStart" type="number" step="0.01" min="0"><button id="eNowS">Now</button></span></label>
      <label>Ends (seconds)<span class="row2"><input id="eEnd" type="number" step="0.01" min="0"><button id="eNowE">Now</button></span></label>
     </div>
-    <div class="btns"><button id="eSave" class="pri">Save line</button><button id="eCancel">Cancel</button><button id="eDelLine">Delete line</button><button id="eResync">Re-sync lesson by tapping</button></div>
+    <div class="btns"><button id="eSave" class="pri">Save line</button><button id="eCancel">Cancel</button><button id="eDelLine">Delete line</button></div>
    </div>
   </div>
   <div id="word" class="panel" hidden></div>
@@ -213,7 +208,6 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
 </main>
 
 <footer>
- <div id="syncBar" hidden><span>Tap <b>Mark</b> or press Space as each line starts. Next: <b id="syncNext"></b></span><button id="bMark" style="background:#fff;color:#2440e6">Mark</button><button id="bSyncDone">Finish</button></div>
  <div id="tl" aria-label="Lesson timeline"><div id="segs"></div><div id="head" hidden></div></div>
  <div class="ctl">
   <div class="grp">
@@ -237,30 +231,11 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
 <div class="modal" id="mImport" role="dialog" aria-modal="true" aria-labelledby="impH">
  <div class="card">
   <h2 id="impH">New lesson</h2>
-  <p class="hint" style="margin:0">Paste a YouTube link, or add audio or video: Gemini transcribes it. You can also add subtitles (.srt or .vtt) or plain text. Text alone is read aloud line by line.</p>
-  <div id="fLinkRow">
-   <label>YouTube link (optional)<input id="fLink" type="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…"></label>
-   <fieldset id="fDl" class="panel" style="padding:10px 12px;margin:8px 0 0;border:0">
-    <legend class="hint" style="padding:0">Play it from</legend>
-    <label class="radio"><input type="radio" name="dl" value="" checked> Stream from YouTube (needs the internet)</label>
-    <label class="radio"><input type="radio" name="dl" value="video"> Download the video (works offline, larger)</label>
-    <label class="radio"><input type="radio" name="dl" value="audio"> Download the audio only (works offline, small)</label>
-    <span class="hint" id="fDlHint"></span>
-   </fieldset>
-  </div>
+  <p class="hint" style="margin:0">Add an audio or video file. Gemini transcribes it and translates every line, and the lesson is kept on this device so it plays offline.</p>
+  <label>Audio or video file<input id="fMedia" type="file" accept="audio/*,video/*"></label>
   <div class="two">
    <label>Title<input id="fTitle" placeholder="Podcast episode 12"></label>
    <label>Language<select id="fLang"></select></label>
-  </div>
-  <label>Audio or video file (optional)<input id="fMedia" type="file" accept="audio/*,video/*"></label>
-  <label>Subtitle file (optional)<input id="fSubs" type="file" accept=".srt,.vtt,.txt,text/plain,text/vtt"></label>
-  <label>Or paste the transcript or subtitles<textarea id="fText" placeholder="One sentence per line works best. &quot;Name: line&quot; marks a speaker."></textarea></label>
-  <label class="radio"><input type="checkbox" id="fJoin" checked> Join subtitle fragments into whole sentences</label>
-  <div id="fTiming" class="panel" style="padding:12px">
-   <span class="hint">If the media has no subtitle file:</span>
-   <label class="radio" id="fWhRow"><input type="radio" name="tm" id="fWh" checked> Transcribe it with Gemini (no transcript needed)</label>
-   <label class="radio"><input type="radio" name="tm" id="fTap"> Sync pasted text by tapping as each line starts</label>
-   <label class="radio"><input type="radio" name="tm" id="fEven"> Spread lines evenly (fix later with Edit line)</label>
   </div>
   <p id="fMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
   <div class="btns"><button id="fCreate" class="pri">Create lesson</button><button id="fCancel">Cancel</button></div>
@@ -275,12 +250,6 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
   <label>Gemini API key<input id="gkKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key"></label>
   <p id="gkMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
   <div class="btns"><button id="gkSave" class="pri">Check and save key</button><button id="gkRemove" hidden>Remove key</button></div>
-  <h3 style="margin-top:8px">Download helper</h3>
-  <p class="hint" style="margin:0">Downloading a YouTube video or its audio needs Echo’s download helper (the <code>helper</code> folder in the project), running on your computer or a server. Paste its address and token. Downloading from YouTube is against YouTube’s Terms of Service.</p>
-  <p id="hlState" style="margin:0"></p>
-  <div class="two"><label>Helper address<input id="hlUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…"></label><label>Helper token<input id="hlTok" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the token"></label></div>
-  <p id="hlMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
-  <div class="btns"><button id="hlSave">Check and save helper</button><button id="hlRemove" hidden>Remove helper</button></div>
   <h3 style="margin-top:8px">AI</h3>
   <label>Model for translations, explanations and word meanings<select id="aiModel"><option value="gemini-flash-lite-latest">Gemini Flash-Lite (fast)</option><option value="gemini-flash-latest">Gemini Flash (more careful, slower)</option></select></label>
  </div>
@@ -355,51 +324,9 @@ let sample=null,dict=null; // sample: Gemini, once a key is set; dict: the brows
 
 // player state
 const vel=$('media');
-let media=vel; // the active player: the <video> element, or the YouTube adapter below
-let idx=0,playing=false,guard=-1,tok=0,pendNext=false,blobUrl=null,sync=null;
+let media=vel; // the player: the <video> element
+let idx=0,playing=false,guard=-1,tok=0,pendNext=false,blobUrl=null;
 
-// YouTube's embedded player, wrapped to look like a media element (currentTime, paused, play(), events…)
-let ytReady=null;
-function ensureYT(){
- if(ytReady)return ytReady;
- ytReady=new Promise((res,rej)=>{
-  if(window.YT?.Player)return res();
-  window.onYouTubeIframeAPIReady=()=>res();
-  const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';
-  s.onerror=()=>{ytReady=null;rej(new Error('The YouTube player couldn’t load. Check your connection.'))};
-  document.head.appendChild(s);
- });
- return ytReady;
-}
-class YTMedia extends EventTarget{
- constructor(){super();this.p=null;this.readyState=0;this._rate=1;this._pend=null;this.vid=null}
- async load(id,start){
-  await ensureYT();this.readyState=0;this.vid=id;this._pend=start||0;
-  if(this.p){this.p.cueVideoById({videoId:id,startSeconds:start||0});this.readyState=1;this.dispatchEvent(new Event('loadedmetadata'));return}
-  await new Promise(res=>{this.p=new YT.Player('yt',{videoId:id,host:'https://www.youtube-nocookie.com',playerVars:{playsinline:1,rel:0,iv_load_policy:3,cc_load_policy:0,start:Math.floor(start||0)},events:{
-   onReady:()=>{this.readyState=1;res();this.dispatchEvent(new Event('loadedmetadata'))},
-   onStateChange:e=>this._st(e.data),
-   onError:e=>toast(`YouTube won’t play this video here (error ${e.data}). Some videos don’t allow embedding.`)}})});
- }
- _st(s){this._lt=null;if(s===1){try{this.p.setPlaybackRate(this._rate)}catch(e){}this.dispatchEvent(new Event('play'))}else if(s===2)this.dispatchEvent(new Event('pause'));else if(s===0)this.dispatchEvent(new Event('ended'))}
- _s(){try{return this.p?.getPlayerState?.()}catch(e){return -1}}
- get src(){return this.readyState?this.vid:''}
- // YouTube reports its position only a few times a second: estimate the time in between while playing
- get currentTime(){
-  if(this._pend!=null)return this._pend;
-  let t=0;try{t=this.p?.getCurrentTime?.()||0}catch(e){}
-  const now=performance.now();if(t!==this._lt){this._lt=t;this._lw=now}
-  return this._s()===1?t+Math.min(1,(now-this._lw)/1000*this._rate):t;
- }
- set currentTime(t){this._lt=null;const s=this._s();if(s==null||s===-1||s===5){this._pend=t;return}this._pend=null;this.p.seekTo(t,true)}
- get duration(){try{const d=this.p?.getDuration?.();return d>0?d:NaN}catch(e){return NaN}}
- get paused(){const s=this._s();return !(s===1||s===3)}
- get playbackRate(){return this._rate}
- set playbackRate(r){this._rate=r;try{this.p?.setPlaybackRate?.(r)}catch(e){}}
- play(){if(!this.p)return Promise.reject(new Error('not ready'));this._lt=null;if(this._pend!=null){this.p.seekTo(this._pend,true);this._pend=null}this.p.playVideo();return Promise.resolve()}
- pause(){try{this.p?.pauseVideo()}catch(e){}}
-}
-const yt=new YTMedia();
 
 const fmt=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')};
 const isCJK=lang=>/^(ja|zh|th)/.test(lang);
@@ -480,7 +407,7 @@ function renderStudy(){
 function openEdit(){
  const l=L(),c=l?.cues[idx];if(!c)return;
  $('edit').hidden=false;$('eText').value=c.text;$('eTr').value=c.tr||'';
- const m=l.kind==='media';$('eTimes').hidden=!m;$('eResync').hidden=!m;
+ const m=l.kind==='media';$('eTimes').hidden=!m;
  if(m){$('eStart').value=c.start.toFixed(2);$('eEnd').value=c.end.toFixed(2)}
  $('eText').focus();
 }
@@ -514,19 +441,19 @@ async function speakFrom(i){
  if(i<l.cues.length-1){await wait(300);if(my===tok)speakFrom(i+1)}else{playing=false;setPlayIcon()}
 }
 function go(i,autoplay){
- const l=L();if(!l||!l.cues.length||sync)return;
+ const l=L();if(!l||!l.cues.length)return;
  i=Math.max(0,Math.min(l.cues.length-1,i));pendNext=false;
  if(l.kind==='media'){guard=-1;lastT=null;setIdx(i);if(media.src){media.currentTime=l.cues[i].start+0.001;if(autoplay&&media.paused)media.play().catch(()=>toast('Playback was blocked. Press play.'))}updHead()}
  else{if(playing||autoplay)speakFrom(i);else setIdx(i)}
 }
 function togglePlay(){
- const l=L();if(!l||sync)return;
+ const l=L();if(!l)return;
  if(l.kind==='media'){if(!media.src)return toast('Choose this lesson’s media file first.');if(media.paused){media.play().catch(()=>toast('Playback was blocked. Press play again.'))}else media.pause()}
  else{if(playing)stopSpeech();else speakFrom(pendNext&&idx<l.cues.length-1?idx+1:idx)}
 }
 function tick(){
  const l=L();if(!playing||!l||l.kind!=='media')return;
- if(!sync){
+ {
   const t=media.currentTime,c=l.cues,cc=c[idx];
   // reached the end of the line, or jumped past it since the last frame
   const crossed=cc&&t>=cc.end-0.05&&(t<cc.end+0.6||(lastT!=null&&lastT<cc.end-0.05&&lastT>=cc.start-0.5));
@@ -543,34 +470,24 @@ let lastT=null;
 function bindEv(t){
  t.addEventListener('play',()=>{if(t!==media)return;lastT=null;playing=true;setPlayIcon();requestAnimationFrame(tick)});
  t.addEventListener('pause',()=>{if(t!==media)return;playing=false;setPlayIcon();updHead()});
- t.addEventListener('ended',()=>{if(t!==media)return;playing=false;setPlayIcon();if(sync)finishSync()});
+ t.addEventListener('ended',()=>{if(t!==media)return;playing=false;setPlayIcon()});
  t.addEventListener('seeked',()=>{if(t===media)updHead()});
 }
-bindEv(vel);bindEv(yt);
+bindEv(vel);
 
 async function openLesson(){
- stopAll();sync=null;$('syncBar').hidden=true;
+ stopAll();
  const l=L();idx=l?Math.min(l.pos||0,Math.max(0,l.cues.length-1)):0;
  vel.removeAttribute('src');vel.load();if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=null;
- yt.pause();media=vel;
- // a downloaded YouTube lesson plays its file from this device; otherwise YouTube streams it
- let saved=null;
- if(l?.videoId&&l.saved){try{saved=await getBlob(l.id)}catch(e){}if(l!==L())return;if(!saved){delete l.saved;l.video=false;save()}}
- const isYT=!!(l&&l.kind==='media'&&l.videoId&&!saved);
- $('stage').classList.toggle('vid',!!(l&&l.kind==='media'&&l.video&&!isYT));$('ytBox').hidden=!isYT;$('reattach').hidden=true;
+ $('stage').classList.toggle('vid',!!(l&&l.kind==='media'&&l.video));$('reattach').hidden=true;
  populateSel();renderTx();drawTL();renderStudy();syncToggles();updTime();renderLbar();
  requestAnimationFrame(follow);
  autoTranslate(l);
- if(isYT){
-  media=yt;
-  try{await yt.load(l.videoId,l.cues[idx]?.start||0)}catch(e){toast(e.message)}
-  if(l!==L())return;
-  yt.playbackRate=S.set.rate;drawTL();
- }else if(saved){attach(saved,l)
- }else if(l?.kind==='media'){
+ if(l?.kind==='media'){
   let b=null;try{b=await getBlob(l.id)}catch(e){}
   if(l!==L())return;
-  if(b)attach(b,l);else{$('raMsg').textContent=`This lesson’s media file isn’t on this device: ${l.mediaName||'media file'}`;$('bRa').textContent='Choose file';$('reattach').hidden=false}
+  if(b)attach(b,l);
+  else{$('raMsg').textContent=l.videoId?'Echo no longer plays YouTube. Add this video’s audio or video file to keep using the lesson.':`This lesson’s media file isn’t on this device: ${l.mediaName||'media file'}`;$('bRa').textContent='Choose file';$('reattach').hidden=false}
  }else if(l&&l.cues.some(c=>typeof c.start==='number')){
   $('raMsg').textContent='These subtitles have timings. Add the episode’s audio or video to hear the real recording instead of a read-aloud voice.';$('bRa').textContent='Add audio or video';$('reattach').hidden=false;
  }
@@ -590,29 +507,16 @@ $('bStudyX').onclick=closeSheet;
 // ---- the lesson bar: transcription state and the Transcribe button ----
 function renderLbar(){
  const l=L(),b=$('lbar');
- if(!l||l.kind!=='media'||!(l.videoId||l.mediaName)){b.hidden=true;return}
+ if(!l||l.kind!=='media'||!l.mediaName){b.hidden=true;return}
  const j=l.job;let h;
- const d=l.dl;
- if(d){
-  const what=d.kind==='video'?'video':'audio';
-  const lab=d.state==='paused'?`Download paused: ${esc(d.error||'')}`:d.state==='saving'?`Saving the ${what} on this device…`:`The helper is downloading the ${what}…`;
-  b.innerHTML=`<div class="grow"><b>${lab}</b> ${d.progress?d.progress+'%':''}<div class="bar"><i style="width:${Math.max(2,+d.progress||0)}%"></i></div>${j&&!['done','error'].includes(j.state)?`<div class="hint" style="margin-top:6px">${esc(j.label||'Transcribing')}…</div>`:''}</div>${d.state==='paused'?'<button data-a="dl-retry">Try again</button>':''}<button data-a="dl-cancel">Cancel download</button>`;
-  b.hidden=false;return;
- }
  if(j&&!['done','error'].includes(j.state)){
   const live=j.live&&l.cues.length?` · ${l.cues.length} lines so far, you can start listening`:'';
   h=`<div class="grow"><b>${esc(j.label||'Working')}…</b> ${j.progress?esc(j.progress)+'%':''}${esc(live)}<div class="bar"><i style="width:${Math.max(2,+j.progress||0)}%"></i></div><div class="hint" style="margin-top:6px">Keep this page open until it’s done.</div></div><button data-a="cancel">Cancel</button>`;
  }else{
   const capt={gemini:'transcribed with Gemini',file:'your subtitles',manual:'captions from the uploader',auto:'YouTube’s automatic captions',whisper:'transcribed with Whisper',parakeet:'transcribed with Parakeet'}[l.capt]||(l.cues.length?'':'no transcript yet');
-  const src=l.videoId?(l.saved?`YouTube · ${l.saved.kind==='video'?'video':'audio'} saved on this device (${mb(l.saved.size)}), plays offline`:'YouTube · streams, needs the internet'):'Your file · on this device, plays offline';
-  h=`<div class="grow">${j?.state==='error'?`<b style="color:var(--bad)">${esc(j.error)}</b><br>`:''}${l.dlErr?`<b style="color:var(--bad)">Download failed: ${esc(l.dlErr)}</b><br>`:''}<span class="hint">${esc(src)}${capt?' · '+esc(capt):''}</span>${!hasKey()&&!l.cues.length?'<br><span class="hint">Add your Gemini API key in Settings to transcribe it.</span>':''}</div>`;
-  if(navigator.onLine&&l.videoId){
-   if(l.saved?.kind!=='audio'&&!l.saved)h+=`<button data-a="dl-audio">Download audio</button>`;
-   if(l.saved?.kind!=='video')h+=`<button data-a="dl-video">Download video</button>`;
-  }
-  if(l.saved)h+=`<button data-a="stream">Stream instead</button>`;
+  const src='On this device, plays offline';
+  h=`<div class="grow">${j?.state==='error'?`<b style="color:var(--bad)">${esc(j.error)}</b><br>`:''}<span class="hint">${esc(src)}${capt?' · '+esc(capt):''}</span>${!hasKey()&&!l.cues.length?'<br><span class="hint">Add your Gemini API key in Settings to transcribe it.</span>':''}</div>`;
   if(navigator.onLine&&hasKey())h+=`<button data-a="tx">${l.cues.length?'Re-transcribe':'Transcribe'}</button>`;
-  if(navigator.onLine&&/^https?:\/\//.test(l.url||''))h+=`<a class="btnlink" href="${esc(l.url)}" target="_blank" rel="noopener">Open on YouTube</a>`;
  }
  b.innerHTML=h;b.hidden=false;
 }
@@ -627,39 +531,12 @@ function applyJob(l,r){
 }
 $('lbar').addEventListener('click',e=>{
  const a=e.target.closest('button')?.dataset.a,l=L();if(!a||!l)return;
- if(a==='dl-audio'||a==='dl-video'){delete l.dlErr;download(l,a.slice(3))}
- if(a==='dl-cancel')cancelDownload(l);
- if(a==='dl-retry'){l.dl.state='helper';delete l.dl.error;download(l,l.dl.kind)}
- if(a==='stream')confirmBox('Delete the downloaded file from this device and stream from YouTube again?',()=>streamInstead(l),'Delete download');
  if(a==='cancel'){jobs[l.id]?.abort();l.job={state:'error',error:'Cancelled.'};save();renderLbar()}
  if(a==='tx'){
   if(l.cues.length)confirmBox('Replace this transcript with a new one? Translations and line edits go too.',()=>transcribe(l),'Transcribe');else transcribe(l);
  }
 });
 
-// parsing
-function ts(s){s=s.trim().split(/\s/)[0].replace(',','.');const p=s.split(':').map(Number);return p.length===3?p[0]*3600+p[1]*60+p[2]:p.length===2?p[0]*60+p[1]:+p[0]||0}
-function parseSubs(t){
- const out=[];
- for(const b of t.replace(/\r/g,'').split(/\n\s*\n/)){
-  const ls=b.split('\n').map(x=>x.trim()).filter(Boolean),k=ls.findIndex(x=>x.includes('-->'));if(k<0)continue;
-  const [a,c]=ls[k].split('-->');let text=ls.slice(k+1).join(' ').replace(/<[^>]+>/g,'').replace(/\{[^}]*\}/g,'').trim();if(!text)continue;
-  let who=null;const m=text.match(/^([^\s:：]{1,18})\s*[:：]\s+(.+)$/);if(m){who=m[1];text=m[2]}
-  out.push({who,text,start:ts(a),end:ts(c)});
- }
- return out.sort((a,b)=>a.start-b.start);
-}
-function splitText(t){
- const out=[];
- for(let line of t.replace(/\r/g,'').split('\n')){
-  line=line.trim();if(!line)continue;
-  let who=null;const m=line.match(/^([^\s:：\d]{1,18}(?: [^\s:：\d]{1,18})?)\s*[:：]\s+(.+)$/);if(m){who=m[1];line=m[2]}
-  const parts=line.match(/[^.!?。！？…]+(?:[.!?。！？…]+["'”»）)]*|$)\s*/g)||[line];
-  let first=true;
-  for(const p of parts){const s=p.trim();if(!s)continue;const prev=out.at(-1);if(!first&&prev&&s.length<4)prev.text+=' '+s;else out.push({who,text:s});first=false}
- }
- return out;
-}
 // Subtitles are often cut mid-sentence ("Vom 7." / "bis zum 9." / "Mai 2027 findet…"): join them into whole sentences.
 function joinCues(cs){
  const out=[];let cur=null;
@@ -690,98 +567,6 @@ function splitInside(cues){
  }
  return out;
 }
-function even(cues,from,to){
- const n=cues.reduce((a,c)=>a+c.text.length,0)||1;let t=from;
- for(const c of cues){c.start=t;t+=(to-from)*c.text.length/n;c.end=t}
-}
-function fileDuration(f){return new Promise(res=>{const v=document.createElement('video');v.preload='metadata';const u=URL.createObjectURL(f);v.onloadedmetadata=()=>{res(v.duration);URL.revokeObjectURL(u)};v.onerror=()=>{res(0);URL.revokeObjectURL(u)};v.src=u;setTimeout(()=>res(0),8000)})}
-
-// tap sync
-function startSync(){
- const l=L();if(!l||l.kind!=='media'||!media.src)return toast('Choose the media file first.');
- sync={i:0};guard=-1;$('edit').hidden=true;$('syncBar').hidden=false;media.currentTime=0;updSync();
- media.play().catch(()=>toast('Press Mark when ready, then play.'));
-}
-function updSync(){const c=L().cues[sync.i];$('syncNext').textContent=c?c.text:'—'}
-function mark(){
- const l=L(),c=l.cues,t=media.currentTime;
- c[sync.i].start=t;if(sync.i>0)c[sync.i-1].end=t;
- setIdx(sync.i);sync.i++;
- if(sync.i>=c.length)return finishSync();
- updSync();drawTL();
-}
-function finishSync(){
- if(!sync)return;
- const l=L(),c=l.cues,d=isFinite(media.duration)&&media.duration>0?media.duration:(c.at(-1).end||c.length*3),k=sync.i;
- if(k>0){const rest=c.slice(k-1);even(rest,c[k-1].start,Math.max(d,c[k-1].start+rest.length))}
- sync=null;$('syncBar').hidden=true;media.pause();save();renderTx();drawTL();renderStudy();toast(k?'Timing saved. Fine-tune any line with Edit line.':'Nothing marked; kept the previous timing.');
-}
-
-// ---- downloads: the download helper turns a YouTube link into a file, saved on this device for offline use ----
-const HK='echo.helper';
-let HELP=null;try{HELP=JSON.parse(localStorage.getItem(HK))}catch(e){}
-const hasHelper=()=>!!(HELP&&HELP.url&&HELP.token);
-async function helper(p,opt={},h=HELP){
- let r;try{r=await fetch(h.url.replace(/\/+$/,'')+p,{...opt,headers:{'X-Echo-Token':h.token,...(opt.json?{'Content-Type':'application/json'}:{}),...opt.headers},body:opt.json?JSON.stringify(opt.json):opt.body})}
- catch(e){throw Object.assign(new Error(navigator.onLine?'Can’t reach the download helper. Is it running, and is its address right?':offMsg()),{net:true})}
- if(opt.raw&&r.ok)return r;
- let j=null;try{j=await r.json()}catch(e){}
- if(!r.ok)throw new Error(j?.error||`The download helper answered ${r.status}.`);
- return j;
-}
-const mb=n=>n>=1e9?(n/1e9).toFixed(1)+' GB':Math.max(1,Math.round(n/1e6))+' MB';
-const dlRun={}; // lesson id -> true while this page is fetching it
-async function download(l,kind){
- if(!hasHelper()){openSettings();return toast('Set up the download helper in Settings first.')}
- if(!navigator.onLine)return toast(offMsg());
- if(dlRun[l.id])return;
- dlRun[l.id]=true;
- const upd=()=>{save();if(l===L())renderLbar()};
- try{
-  if(!l.dl?.id){l.dl={kind,state:'helper',progress:0};upd();l.dl.id=(await helper('/jobs',{method:'POST',json:{url:'https://www.youtube.com/watch?v='+l.videoId,kind}})).id;upd()}
-  // the helper downloads from YouTube
-  for(;;){
-   if(!S.lessons.includes(l)||!l.dl)return;
-   const j=await helper('/jobs/'+l.dl.id);
-   if(j.state==='error')throw new Error(j.error||'The download failed.');
-   l.dl.progress=j.progress||0;upd();
-   if(j.state==='ready'){l.dl.size=j.size;break}
-   await wait(1500);
-  }
-  // then this device fetches the file from the helper
-  l.dl.state='saving';l.dl.progress=0;upd();
-  const r=await helper(`/jobs/${l.dl.id}/file`,{raw:true});
-  const total=+r.headers.get('Content-Length')||l.dl.size||0,type=r.headers.get('Content-Type')||(kind==='video'?'video/mp4':'audio/mp4');
-  const rd=r.body.getReader(),parts=[];let got=0,last=0;
-  for(;;){const {value,done}=await rd.read();if(done)break;parts.push(value);got+=value.byteLength;if(total&&Date.now()-last>300){last=Date.now();l.dl.progress=Math.round(100*got/total);if(l===L())renderLbar()}}
-  if(!S.lessons.includes(l)||!l.dl)return;
-  const blob=new Blob(parts,{type});
-  await putBlob(l.id,blob);
-  navigator.storage?.persist?.().catch(()=>{});
-  l.saved={kind,size:blob.size};l.video=kind==='video';delete l.dl;save();
-  toast(`“${l.title}”: ${kind==='video'?'video':'audio'} saved on this device. It plays offline now.`);
-  if(l===L())openLesson();
-  if(l.wantTx){delete l.wantTx;save();transcribe(l)}
- }catch(e){
-  if(!S.lessons.includes(l))return;
-  if(e.net&&l.dl?.id){l.dl.state='paused';l.dl.error=e.message;upd();return} // try again when back online
-  if(l.dl?.id)helper('/jobs/'+l.dl.id,{method:'DELETE'}).catch(()=>{});
-  l.dlErr=/QuotaExceeded|quota/i.test(e.name+e.message)?'There’s not enough storage on this device.':e.message;delete l.dl;upd();
-  if(l.wantTx){delete l.wantTx;save();transcribe(l)} // the transcript doesn't need the download
- }finally{delete dlRun[l.id]}
-}
-function cancelDownload(l){
- if(l.dl?.id)helper('/jobs/'+l.dl.id,{method:'DELETE'}).catch(()=>{});
- delete l.dl;delete dlRun[l.id];
- if(l.wantTx){delete l.wantTx;transcribe(l)}
- save();renderLbar();
-}
-async function streamInstead(l){
- await delBlob(l.id);delete l.saved;l.video=false;save();openLesson();
-}
-// downloads interrupted by closing the page or losing the connection carry on (the helper keeps files for an hour)
-function resumeDownloads(){if(hasHelper()&&navigator.onLine)for(const l of S.lessons)if(l.dl?.id&&!dlRun[l.id])download(l,l.dl.kind)}
-
 // ---- Gemini, called straight from this browser with the key from Settings (kept in this browser only) ----
 const GK='echo.gemini.key';
 EchoGemini.key=localStorage.getItem(GK)||'';
@@ -814,29 +599,8 @@ $('aiModel').onchange=()=>{S.set.gemModel=$('aiModel').value;save()};
 function openSettings(){
  closeSheet();$('gkMsg').hidden=true;$('gkKey').value='';$('gkRemove').hidden=!hasKey();
  $('gkState').innerHTML=hasKey()?'<span class="dev">✓ A Gemini key is saved in this browser.</span> Paste a new one to replace it.':'<b>No Gemini key yet.</b>';
- $('hlMsg').hidden=true;$('hlUrl').value=HELP?.url||'';$('hlTok').value='';$('hlRemove').hidden=!hasHelper();
- $('hlState').innerHTML=hasHelper()?'<span class="dev">✓ The download helper is set up.</span> Paste a new token to change it.':'<b>No download helper yet:</b> lessons can only stream.';
  $('mGemini').classList.add('open');if(!hasKey())$('gkKey').focus();
 }
-async function saveHelper(url,token){
- const b=$('hlSave');b.disabled=true;$('hlMsg').hidden=true;
- try{
-  if(url){
-   if(!/^https?:\/\//.test(url))throw new Error('The address starts with https:// (or http://localhost on this computer).');
-   const h={url:url.replace(/\/+$/,''),token:token||HELP?.token||''};
-   if(!h.token)throw new Error('Paste the helper’s token too.');
-   const r=await helper('/health',{},h);if(!r?.ok)throw new Error('That address didn’t answer like Echo’s download helper.');
-   HELP=h;localStorage.setItem(HK,JSON.stringify(h));
-  }else{HELP=null;localStorage.removeItem(HK)}
-  $('mGemini').classList.remove('open');renderLbar();resumeDownloads();
-  toast(url?'The download helper is set up.':'Download helper removed.');
- }catch(e){$('hlMsg').textContent=e.message;$('hlMsg').hidden=false}
- b.disabled=false;
-}
-$('hlSave').onclick=()=>saveHelper($('hlUrl').value.trim(),$('hlTok').value.trim());
-$('hlRemove').onclick=()=>confirmBox('Remove the download helper from this browser? Downloaded lessons stay.',()=>saveHelper(''),'Remove');
-for(const id of['bSet','bKeyBar','bKeyHint'])$(id).onclick=openSettings;
-$('gkCancel').onclick=()=>$('mGemini').classList.remove('open');
 async function saveGeminiKey(key){
  const b=$('gkSave');b.disabled=true;$('gkMsg').hidden=true;
  try{
@@ -851,14 +615,12 @@ $('gkSave').onclick=()=>{const k=$('gkKey').value.trim();if(k)saveGeminiKey(k)};
 $('gkKey').addEventListener('keydown',e=>{if(e.key==='Enter')$('gkSave').click()});
 $('gkRemove').onclick=()=>confirmBox('Remove the Gemini key from this browser?',()=>saveGeminiKey(''),'Remove');
 
-// ---- transcription: files stay on the device and Gemini gets a copy; YouTube videos Gemini reads from YouTube ----
+// ---- transcription: files stay on the device and Gemini gets a copy ----
 const jobs={};
-const ytIdOf=u=>{try{const x=new URL(u);if(/(^|\.)youtu\.be$/.test(x.hostname))return x.pathname.slice(1,12);if(/(^|\.)youtube(-nocookie)?\.com$/.test(x.hostname)){if(x.searchParams.get('v'))return x.searchParams.get('v').slice(0,11);const m=x.pathname.match(/\/(shorts|embed|live|v)\/([\w-]{11})/);if(m)return m[2]}}catch(e){}return null};
 async function transcribe(l,blob){
  if(!hasKey())return openSettings();
  if(!navigator.onLine)return toast(offMsg());
- if(l.videoId&&l.saved?.kind==='audio'&&!blob){try{blob=await getBlob(l.id)}catch(e){}}
- if(!l.videoId&&!blob){try{blob=await getBlob(l.id)}catch(e){}if(!blob)return toast('This lesson’s file isn’t on this device any more.')}
+ if(!blob){try{blob=await getBlob(l.id)}catch(e){}if(!blob)return toast('This lesson’s file isn’t on this device any more.')}
  const ac=new AbortController();jobs[l.id]=ac;
  l.job={state:'transcribing',label:'Starting',progress:0,live:!l.cues.length};
  const upd=()=>{save();if(l===L())renderLbar()};upd();
@@ -868,29 +630,11 @@ async function transcribe(l,blob){
   onProgress:p=>{if(l.job){l.job.progress=Math.round(p*100);upd()}},
   onCues:c=>{if(!l.job?.live)return;raw.push(...c);const n=l.cues.length;l.cues=joinCues(raw);if(l===L()){renderTx();drawTL();if(!n){idx=0;renderStudy()}}}};
  try{
-  const r=l.videoId&&!blob?await EchoGemini.transcribeYouTube(l.videoId,o):await EchoGemini.transcribeFile(blob,l.mediaName||'audio',o);
+  const r=await EchoGemini.transcribeFile(blob,l.mediaName||'audio',o);
   if(S.lessons.includes(l))applyJob(l,r);
  }catch(e){if(S.lessons.includes(l)){l.job={state:'error',error:ac.signal.aborted?'Cancelled.':e.message};upd()}}
  delete jobs[l.id];
 }
-async function importLink(url){
- const msg=m=>{$('fMsg').textContent=m;$('fMsg').hidden=false};
- const vid=ytIdOf(url);if(!vid)return msg('That isn’t a YouTube link. For other audio or video, choose the file below.');
- let title='YouTube video';
- try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+vid));if(r.ok)title=(await r.json()).title||title}catch(e){}
- const dl=document.querySelector('input[name=dl]:checked')?.value||'';
- if(dl&&!hasHelper())return msg('Downloading needs the download helper: set it up in Settings, or choose Stream.');
- const lang=$('fLang').value;S.set.lang=lang;S.set.dl=dl;
- const l={id:'l'+Date.now().toString(36),title:$('fTitle').value.trim()||title,lang,kind:'media',cues:[],pos:0,url,videoId:vid,video:false,capt:null};
- // with the audio coming, Gemini transcribes the file (faster and more exact than watching YouTube)
- if(dl==='audio'&&hasKey())l.wantTx=true;
- S.lessons.push(l);S.cur=l.id;save();
- $('mImport').classList.remove('open');for(const id of['fLink','fTitle','fText','fMedia','fSubs'])$(id).value='';
- await openLesson();
- if(dl)download(l,dl);
- if(!l.wantTx){if(hasKey())transcribe(l);else toast('Add your Gemini API key in Settings to transcribe it.')}
-}
-
 async function translateLine(){
  const l=L(),c=l.cues[idx],b=$('bTr');b.disabled=true;b.textContent='Translating…';
  try{
@@ -1024,7 +768,7 @@ $('word').addEventListener('click',e=>{
  if(id==='wSave'&&curW){S.vocab.push(curW);save();syncToggles();$('wSave').textContent='Saved';$('wSave').disabled=true;renderTx();const l=L();$('sLine').innerHTML=words(l.cues[idx].text,l.lang);toast('Saved to your words.')}
 });
 $('segs').addEventListener('click',e=>{const s=e.target.closest('.seg');if(s){e.stopPropagation();go(+s.dataset.i,true)}});
-$('tl').addEventListener('click',e=>{const l=L();if(!l||l.kind!=='media'||!media.src||sync)return;const r=$('tl').getBoundingClientRect();media.currentTime=Math.max(0,(e.clientX-r.left)/r.width*total());guard=-1;const j=l.cues.findIndex(x=>media.currentTime>=x.start&&media.currentTime<x.end);if(j>=0)setIdx(j);updHead()});
+$('tl').addEventListener('click',e=>{const l=L();if(!l||l.kind!=='media'||!media.src)return;const r=$('tl').getBoundingClientRect();media.currentTime=Math.max(0,(e.clientX-r.left)/r.width*total());guard=-1;const j=l.cues.findIndex(x=>media.currentTime>=x.start&&media.currentTime<x.end);if(j>=0)setIdx(j);updHead()});
 $('play').onclick=togglePlay;
 $('bPrev').onclick=()=>go(idx-1,playing);
 $('bNext').onclick=()=>go(idx+1,playing);
@@ -1055,17 +799,15 @@ $('eSave').onclick=()=>{
  save();renderTx();drawTL();renderStudy();follow();toast('Line saved.');
 };
 $('eDelLine').onclick=()=>{const l=L();if(l.cues.length<2)return toast('A lesson needs at least one line.');confirmBox('Delete this line?',()=>{l.cues.splice(idx,1);idx=Math.min(idx,l.cues.length-1);l.pos=idx;save();renderTx();drawTL();renderStudy()})};
-$('eResync').onclick=startSync;
-$('bMark').onclick=()=>sync&&mark();$('bSyncDone').onclick=finishSync;
 // reattach
 $('bRa').onclick=()=>$('fRa').click();
-$('fRa').onchange=async()=>{const f=$('fRa').files[0],l=L();if(!f||!l)return;
+$('fRa').onchange=async()=>{const f=$('fRa').files[0],l=L();if(!f||!l)return;delete l.videoId;delete l.saved;delete l.url;
  try{await putBlob(l.id,f)}catch(e){}
  l.mediaName=f.name;l.video=/^video/.test(f.type);l.kind='media';save();$('fRa').value='';openLesson()};
 // confirm
 function confirmBox(text,yes,label){$('cText').textContent=text;$('cYes').textContent=label||'Delete';$('mConf').classList.add('open');$('cYes').focus();$('cYes').onclick=()=>{$('mConf').classList.remove('open');yes()}}
 $('cNo').onclick=()=>$('mConf').classList.remove('open');
-$('bDel').onclick=()=>{const l=L();if(!l)return;confirmBox(`Delete “${l.title}”? Its lines, translations and timing go too; saved words stay.`,()=>{S.lessons=S.lessons.filter(x=>x!==l);if(l.id===DEMO.id)S.demoGone=true;delBlob(l.id);jobs[l.id]?.abort();if(l.dl?.id)helper('/jobs/'+l.dl.id,{method:'DELETE'}).catch(()=>{});S.cur=S.lessons[0]?.id||null;save();openLesson()})};
+$('bDel').onclick=()=>{const l=L();if(!l)return;confirmBox(`Delete “${l.title}”? Its lines, translations and timing go too; saved words stay.`,()=>{S.lessons=S.lessons.filter(x=>x!==l);if(l.id===DEMO.id)S.demoGone=true;delBlob(l.id);jobs[l.id]?.abort();S.cur=S.lessons[0]?.id||null;save();openLesson()})};
 // words
 function renderWords(){
  const q=$('wq').value.trim().toLowerCase();
@@ -1084,42 +826,26 @@ function fillLangs(){
  $('fLang').innerHTML=(hasKey()?'<option value="auto">Detect automatically</option>':'')+LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join('');
  $('fLang').value=sel;
 }
-function openImport(){$('fMsg').hidden=true;fillLangs();
- const r=document.querySelector(`input[name=dl][value="${hasHelper()?(S.set.dl||''):''}"]`);if(r)r.checked=true;
- $('fDlHint').textContent=hasHelper()?'Downloads are saved on this device.':'Downloading needs the download helper (Settings).';
- for(const x of document.querySelectorAll('input[name=dl]'))if(x.value)x.disabled=!hasHelper();$('mImport').classList.add('open');$('fTitle').focus();updTiming()}
-function updTiming(){$('fTiming').hidden=!$('fMedia').files.length}
-$('fMedia').onchange=()=>{updTiming();const f=$('fMedia').files[0];if(f&&!$('fTitle').value)$('fTitle').value=f.name.replace(/\.[^.]+$/,'')};
-$('fSubs').onchange=()=>{const f=$('fSubs').files[0];if(f&&!$('fTitle').value)$('fTitle').value=f.name.replace(/\.[^.]+$/,'').replace(/_/g,':')};
+function openImport(){$('fMsg').hidden=true;fillLangs();$('mImport').classList.add('open');$('fMedia').focus()}
+$('fMedia').onchange=()=>{const f=$('fMedia').files[0];if(f&&!$('fTitle').value)$('fTitle').value=f.name.replace(/\.[^.]+$/,'')};
 $('bImport').onclick=openImport;
 $('fCancel').onclick=()=>$('mImport').classList.remove('open');
 $('fCreate').onclick=async()=>{
  const msg=m=>{$('fMsg').textContent=m;$('fMsg').hidden=false};
- const link=$('fLink').value.trim();
- if(link)return importLink(link);
- const mf=$('fMedia').files[0],sf=$('fSubs').files[0];let txt=$('fText').value;
- if(sf)try{txt=await sf.text()}catch(e){return msg('That subtitle file couldn’t be read.')}
- const timed=/-->/.test(txt);
- const wh=!!(mf&&!timed&&$('fWh').checked);
- if(wh&&!hasKey()){$('mImport').classList.remove('open');return openSettings()}
- let cues=wh?[]:timed?parseSubs(txt):splitText(txt);
- if(!cues.length&&!wh)return msg('Add a YouTube link, a media file to transcribe, or a transcript.');
- if(timed&&$('fJoin').checked)cues=joinCues(cues);
- if($('fLang').value==='auto'&&!wh)return msg('Choose the lesson’s language: it can only be detected when the audio is transcribed.');
+ const mf=$('fMedia').files[0];
+ if(!mf)return msg('Choose an audio or video file.');
+ if(!hasKey()){$('mImport').classList.remove('open');toast('Add your Gemini API key first: Gemini transcribes the file.');return openSettings()}
+ if(!navigator.onLine)return msg(offMsg());
  S.set.lang=$('fLang').value;
- const l={id:'l'+Date.now().toString(36),title:$('fTitle').value.trim()||(mf?mf.name:'Untitled lesson'),lang:$('fLang').value,kind:mf?'media':'speech',video:!!(mf&&/^video/.test(mf.type)),cues,pos:0,mediaName:mf?.name||'',capt:timed?'file':null};
- const tap=mf&&!timed&&!wh&&$('fTap').checked;
+ const l={id:'l'+Date.now().toString(36),title:$('fTitle').value.trim()||mf.name.replace(/\.[^.]+$/,''),lang:$('fLang').value,kind:'media',video:/^video/.test(mf.type),cues:[],pos:0,mediaName:mf.name,capt:null};
  $('fCreate').disabled=true;$('fCreate').textContent='Creating…';
  try{
-  if(mf){
-   try{await putBlob(l.id,mf)}catch(e){toast('This browser can’t keep the file; re-choose it next visit.')}
-   if(!timed&&!wh){let d=await fileDuration(mf);if(!(d>0&&isFinite(d)))d=cues.reduce((a,c)=>a+c.text.length,0)*0.08;even(cues,0,d)}
-  }
+  try{await putBlob(l.id,mf)}catch(e){toast('This browser can’t keep the file, so the lesson won’t play offline.')}
+  navigator.storage?.persist?.().catch(()=>{});
   S.lessons.push(l);S.cur=l.id;save();
-  $('mImport').classList.remove('open');for(const id of['fLink','fTitle','fText','fMedia','fSubs'])$(id).value='';
+  $('mImport').classList.remove('open');for(const id of['fTitle','fMedia'])$(id).value='';
   await openLesson();
-  if(wh)transcribe(l,mf);
-  if(tap){const go2=()=>startSync();if(media.readyState>=1)go2();else media.addEventListener('loadedmetadata',go2,{once:true});toast('Tap Mark as each line begins.')}
+  transcribe(l,mf);
  }finally{$('fCreate').disabled=false;$('fCreate').textContent='Create lesson'}
 };
 // modals close on backdrop / Escape
@@ -1130,7 +856,7 @@ addEventListener('keydown',e=>{
  const t=e.target;if(t.closest?.('input,textarea,select'))return;
  if(t.closest?.('button')&&(e.key===' '||e.key==='Enter'))return;
  const k=e.key;
- if(k===' '){e.preventDefault();sync?mark():togglePlay()}
+ if(k===' '){e.preventDefault();togglePlay()}
  else if(k==='ArrowLeft'){e.preventDefault();go(idx-1,playing)}
  else if(k==='ArrowRight'){e.preventDefault();go(idx+1,playing)}
  else if(k==='ArrowUp'){e.preventDefault();go(idx,true)}
@@ -1139,15 +865,12 @@ addEventListener('keydown',e=>{
 
 // boot
 // a transcription runs in this page: one cut short by closing the page has to be started again
-for(const l of S.lessons){if(l.dl&&!l.dl.id)delete l.dl;if(l.dl?.state==='saving')l.dl.state='helper'}
+for(const l of S.lessons){delete l.dl;delete l.dlErr;delete l.wantTx}
 for(const l of S.lessons)if(l.job&&!['done','error'].includes(l.job.state))l.job={state:'error',error:'The transcription stopped when the page closed. Tap Transcribe to start again.'};
 save();
 openLesson();
 pickAI();
-// a setup link from the helper (helper\start.ps1): #helper=<address>&token=<token>. Saved, then taken off the address.
-{const h=new URLSearchParams(location.hash.slice(1));if(h.get('helper')&&h.get('token')){history.replaceState(null,'',location.pathname+location.search);openSettings();$('hlUrl').value=h.get('helper');$('hlTok').value=h.get('token');saveHelper(h.get('helper'),h.get('token'))}}
-resumeDownloads();
-addEventListener('online',()=>{renderLbar();autoTranslate();resumeDownloads();toast('Back online.')});
+addEventListener('online',()=>{renderLbar();autoTranslate();toast('Back online.')});
 addEventListener('offline',()=>{renderLbar();toast('You’re offline. Lessons on this device still play; Gemini needs the internet.')});
 // the app and its files, for offline use and "Add to Home Screen"
 if('serviceWorker' in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});

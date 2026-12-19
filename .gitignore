@@ -4,4 +4,3 @@ tools/
 *.key
 *.srt
 .claude/settings.local.json
-helper/connect.txt
