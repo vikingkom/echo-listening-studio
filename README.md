@@ -10,6 +10,8 @@ Open **<https://vikingkom.github.io/echo-listening-studio/>**, then **Settings �
 
 On a phone, use **Add to Home Screen** (iPhone: Share › Add to Home Screen; Android: ⋮ › Install app) to get a full-screen app with its own icon.
 
+On Android, once Echo is installed, it appears in the **Share** menu of other apps: share an audio or video file to Echo and it opens New lesson with that file. (iPhone does not let web apps receive shared files; pick the file in New lesson instead.)
+
 ## What it does
 
 - **Lessons:** add an audio or video file. It stays on the device and plays offline. Gemini gets a copy to transcribe, which Echo deletes from Gemini afterwards.

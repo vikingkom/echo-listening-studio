@@ -2,8 +2,10 @@
 // - The app's own files: network first (updates arrive at once), the saved copy when offline.
 // - Google Fonts: saved the first time.
 // Lesson files themselves live in IndexedDB (the page handles them); Gemini calls always go to the network.
+// Files shared to Echo from other apps (Android: Share > Echo) arrive here as a POST to ./share;
+// the file is kept in the 'echo-share' cache and Echo opens with ?shared=1 to turn it into a lesson.
 // Paths are relative to where Echo is served ("/<repo>/" on GitHub Pages).
-const SHELL = 'echo-shell-v4', FONTS = 'echo-fonts';
+const SHELL = 'echo-shell-v5', FONTS = 'echo-fonts', SHARE = 'echo-share';
 const ROOT = new URL('./', self.location).pathname;
 const SHELL_FILES = ['', 'manifest.webmanifest', 'gemini.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map(f => ROOT + f);
 
@@ -39,8 +41,23 @@ async function fonts(req) {
   return r;
 }
 
+async function receiveShare(req) {
+  try {
+    const fd = await req.formData();
+    const f = fd.getAll('media').find(x => x && typeof x === 'object' && x.size) || null;
+    const c = await caches.open(SHARE);
+    await c.delete('shared');
+    if (f) await c.put('shared', new Response(f, { headers: { 'Content-Type': f.type || 'application/octet-stream', 'X-Name': encodeURIComponent(f.name || 'shared file'), 'X-Title': encodeURIComponent(fd.get('title') || '') } }));
+    return Response.redirect(ROOT + (f ? '?shared=1' : '?shared=0'), 303);
+  } catch (err) {
+    return Response.redirect(ROOT + '?shared=0', 303);
+  }
+}
+
 self.addEventListener('fetch', e => {
-  const req = e.request; if (req.method !== 'GET') return;
+  const req = e.request;
+  if (req.method === 'POST' && new URL(req.url).pathname === ROOT + 'share') return e.respondWith(receiveShare(req));
+  if (req.method !== 'GET') return;
   const u = new URL(req.url);
   if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') return e.respondWith(fonts(req));
   if (u.origin !== self.location.origin) return;
