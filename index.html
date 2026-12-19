@@ -89,8 +89,8 @@ a.btnlink:hover{background:var(--bg)}
 .ef label{font-size:14px;color:var(--mute);display:grid;gap:4px}
 footer{background:var(--blue);color:#fff;padding:8px max(16px,2vw) calc(10px + env(safe-area-inset-bottom,0px))}
 #tl{position:relative;height:34px;margin-bottom:6px;cursor:pointer}
-body:not(.tl) #tl,body:not(.tl) .row>.t{display:none}
-body:not(.tl) .row{grid-template-columns:minmax(0,1fr)!important}
+body:not(.tl) #tl,body:not(.times) .row>.t{display:none}
+body:not(.times) .row{grid-template-columns:minmax(0,1fr)!important}
 #segs{position:absolute;inset:0}
 .seg{position:absolute;top:8px;bottom:8px;background:rgba(255,255,255,.3);border-radius:4px}
 .seg.on{background:var(--hot);top:4px;bottom:4px}
@@ -256,7 +256,8 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
   <p id="gkMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
   <div class="btns"><button id="gkSave" class="pri">Check and save key</button><button id="gkRemove" hidden>Remove key</button></div>
   <h3 style="margin-top:8px">Display</h3>
-  <label class="radio"><input type="checkbox" id="setTL"> Show the timeline: line times beside the transcript and the bar in the control panel</label>
+  <label class="radio"><input type="checkbox" id="setTimes"> Show line times beside the transcript</label>
+  <label class="radio"><input type="checkbox" id="setTL"> Show the timeline bar in the control panel</label>
   <h3 style="margin-top:8px">AI</h3>
   <label>Model for translations, explanations and word meanings<select id="aiModel"><option value="gemini-flash-lite-latest">Gemini Flash-Lite (fast)</option><option value="gemini-flash-latest">Gemini Flash (more careful, slower)</option></select></label>
  </div>
@@ -311,7 +312,7 @@ try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 if(!S||!Array.isArray(S.lessons))S={lessons:[],cur:null,vocab:[],set:{}};
 if(!Array.isArray(S.vocab))S.vocab=[];
 if(!S.demoGone&&!S.lessons.some(l=>l.id===DEMO.id))S.lessons.unshift(structuredClone(DEMO));
-S.set=Object.assign({rate:1,loop:false,auto:false,hide:false,showTr:true,showVid:true,showTL:false,native:'English'},S.set||{});
+S.set=Object.assign({rate:1,loop:false,auto:false,hide:false,showTr:true,showVid:true,showTL:false,showTimes:false,native:'English'},S.set||{});
 if(!S.lessons.some(l=>l.id===S.cur))S.cur=S.lessons[0]?.id||null;
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const L=()=>S.lessons.find(l=>l.id===S.cur);
@@ -639,8 +640,9 @@ function pickAI(){
  renderStudy();renderLbar();fillLangs();autoTranslate();
 }
 $('aiModel').onchange=()=>{S.set.gemModel=$('aiModel').value;save()};
-function syncTL(){document.body.classList.toggle('tl',!!S.set.showTL);$('setTL').checked=!!S.set.showTL}
+function syncTL(){for(const [c,k,id] of [['tl','showTL','setTL'],['times','showTimes','setTimes']]){document.body.classList.toggle(c,!!S.set[k]);$(id).checked=!!S.set[k]}}
 $('setTL').onchange=()=>{S.set.showTL=$('setTL').checked;save();syncTL();drawTL()};
+$('setTimes').onchange=()=>{S.set.showTimes=$('setTimes').checked;save();syncTL()};
 syncTL();
 // Settings
 for(const id of['bSet','bKeyBar','bKeyHint'])$(id).onclick=()=>openSettings();
