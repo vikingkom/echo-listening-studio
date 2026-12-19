@@ -49,7 +49,15 @@ $env:ECHO_HELPER_TOKEN = "<a long random secret>"; npm run helper
 
 Then in Echo, under **Settings → Download helper**, enter its address and the token. `http://localhost:8787` works only in a browser on the same computer.
 
-A phone needs the helper at an **https://** address: either a tunnel to this computer (for example Cloudflare Tunnel), or a server running `helper/Dockerfile` with `ECHO_HELPER_TOKEN` set and `HOST=0.0.0.0`. YouTube often blocks downloads from servers in data centres ("confirm you're not a bot"), so a home connection works more reliably.
+**For your phone, use the start script.** It runs the helper behind a free Cloudflare quick tunnel (needs `cloudflared`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File helper\start.ps1
+```
+
+The first run makes a token in `helper\helper.key`. Each run prints an https://….trycloudflare.com address and saves a setup link in `helper\connect.txt`. Open that link on the phone and Echo saves the helper's address and token. The address changes every time the script starts, so open the new link after a restart. Downloads work only while this computer is on and the script is running; lessons already downloaded play offline anyway.
+
+Otherwise, a phone needs the helper at an **https://** address: either a tunnel to this computer (for example Cloudflare Tunnel), or a server running `helper/Dockerfile` with `ECHO_HELPER_TOKEN` set and `HOST=0.0.0.0`. YouTube often blocks downloads from servers in data centres ("confirm you're not a bot"), so a home connection works more reliably.
 
 ## Limits
 
