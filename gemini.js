@@ -1,6 +1,6 @@
 // Echo without a server (e.g. on GitHub Pages): the page calls Google's Gemini API directly with the
 // person's own key, kept in this browser only. Same jobs the Echo server does with Gemini:
-// word lookups / explanations / translations (streamed), and transcription of files and YouTube videos.
+// word lookups / explanations / translations (streamed), and transcription of audio and video files.
 (function (g) {
   'use strict';
   const BASE = 'https://generativelanguage.googleapis.com';
@@ -233,13 +233,6 @@
       if (!r.cues.length) throw new Error('Gemini found no speech in this recording.');
       return { ...r, lang: r.lang || lang, engine: 'gemini' };
     } finally { G.remove(f); }
-  };
-  // a YouTube video, read by Gemini from YouTube itself
-  G.transcribeYouTube = async function (videoId, { lang = '', total = 0, signal, onCues, onProgress, onStep } = {}) {
-    onStep && onStep('Transcribing with Gemini');
-    const r = await segments({ uri: 'https://www.youtube.com/watch?v=' + videoId }, lang, { youtube: true, total, onCues, onProgress, onLabel: onStep, signal });
-    if (!r.cues.length) throw new Error('Gemini found no speech in this video.');
-    return { ...r, engine: 'gemini' };
   };
   G._test = { tokensToCues, words, secs };
   g.EchoGemini = G;
