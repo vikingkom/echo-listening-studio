@@ -642,6 +642,8 @@ function syncTL(){document.body.classList.toggle('tl',!!S.set.showTL);$('setTL')
 $('setTL').onchange=()=>{S.set.showTL=$('setTL').checked;save();syncTL();drawTL()};
 syncTL();
 // Settings
+for(const id of['bSet','bKeyBar','bKeyHint'])$(id).onclick=()=>openSettings();
+$('gkCancel').onclick=()=>$('mGemini').classList.remove('open');
 function openSettings(){
  closeSheet();$('gkMsg').hidden=true;$('gkKey').value='';$('gkRemove').hidden=!hasKey();
  $('gkState').innerHTML=hasKey()?'<span class="dev">✓ A Gemini key is saved in this browser.</span> Paste a new one to replace it.':'<b>No Gemini key yet.</b>';
