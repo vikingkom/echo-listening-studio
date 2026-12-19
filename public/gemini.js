@@ -83,8 +83,21 @@
   };
 
   // ---- files: resumable upload (XMLHttpRequest in browsers, for upload progress) ----
+  // Gemini's transcription model ignores files labelled as video (it hears nothing, and Echo fell back to
+  // Flash, whose timings drift). The same file labelled as audio in its container works, word timings and all.
+  const audioMime = (type, name) => {
+    const t = String(type || '').toLowerCase(), ext = (String(name || '').match(/\.(\w+)$/) || [])[1] || '';
+    if (/^audio\//.test(t)) return t;
+    if (/mp4|quicktime|3gpp|m4v/.test(t) || /^(mp4|m4v|mov|3gp)$/i.test(ext)) return 'audio/mp4';
+    if (/webm|matroska/.test(t) || /^(webm|mkv)$/i.test(ext)) return 'audio/webm';
+    if (/ogg/.test(t) || /^ogg$/i.test(ext)) return 'audio/ogg';
+    if (/^(m4a|aac)$/i.test(ext)) return 'audio/mp4';
+    if (/^wav$/i.test(ext)) return 'audio/wav';
+    return t || 'audio/mpeg';
+  };
+  G.audioMime = audioMime;
   G.upload = async function (blob, name, { signal, onProgress } = {}) {
-    const mime = blob.type || 'audio/mpeg';
+    const mime = audioMime(blob.type, name);
     let r;
     try {
       r = await fetch(BASE + '/upload/v1beta/files', { method: 'POST', signal, headers: { 'x-goog-api-key': G.key, 'X-Goog-Upload-Protocol': 'resumable', 'X-Goog-Upload-Command': 'start',
@@ -221,7 +234,7 @@
       if (blob.size > 14e6) throw new Error('This browser can’t upload large files to Gemini. Try a file under 14 MB.');
       const data = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = bad; r.readAsDataURL(blob); });
       onStep && onStep('Transcribing with Gemini');
-      const r = await segments({ inline: { mime_type: blob.type || 'audio/mpeg', data } }, lang, { signal, onLabel: onStep });
+      const r = await segments({ inline: { mime_type: audioMime(blob.type, name), data } }, lang, { signal, onLabel: onStep });
       if (!r.cues.length) throw new Error('Gemini found no speech in this recording.');
       return { ...r, lang: r.lang || lang, engine: 'gemini' };
     }
