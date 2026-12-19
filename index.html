@@ -41,6 +41,8 @@ main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);min-height
 #stage{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
 video{width:100%;max-height:34vh;background:#000;display:block}
 #stage:not(.vid) video{display:none}
+#fTr{font-size:17px;line-height:1.4;padding:2px 4px 8px;text-align:center;color:#fff;cursor:default}
+#fTr.blur{filter:blur(6px);cursor:pointer;user-select:none}
 #reattach,.note{margin:12px max(16px,2vw) 0;padding:12px 14px;border-radius:12px;background:var(--soft);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 button.linkish{background:none;border:0;padding:0;min-height:0;color:light-dark(#2440e6,#9fb0ff);text-decoration:underline;font:inherit;cursor:pointer}
 .grow{flex:1 1 220px}
@@ -57,11 +59,7 @@ a.btnlink:hover{background:var(--bg)}
 .who{font-size:13px;color:var(--mute);font-weight:600}
 .s{font-size:19px;line-height:1.5;overflow-wrap:break-word}
 .row.on .s{font-weight:600}
-.tr{color:var(--mute);font-size:15px;margin-top:2px}
-/* with Translation on, only the current phrase shows its translation */
-.row:not(.on) .tr{display:none}
-.row.on .tr{color:var(--ink);opacity:.8;font-size:16px;margin-top:4px}
-.hide .row:not(.peek) .s,.hide .row:not(.peek) .tr{filter:blur(7px);user-select:none}
+.hide .row:not(.peek) .s{filter:blur(7px);user-select:none}
 .w{border-radius:4px;cursor:pointer}
 .w:hover{background:color-mix(in srgb,var(--hot) 24%,transparent)}
 .w.saved{text-decoration:underline 2px var(--hot);text-underline-offset:5px}
@@ -140,6 +138,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
  .sheetbar{display:flex!important;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--bg);padding:12px 0 8px;z-index:1;border-bottom:1px solid var(--line)}
  footer{padding:6px 10px calc(8px + env(safe-area-inset-bottom,0px))}
  #tl{height:26px;margin-bottom:4px}
+ #fTr{font-size:15px;padding:0 2px 6px}
  .ctl{gap:6px}
  .ctl>.grp:first-child{width:100%;justify-content:center}
  .ctl>.grp:nth-child(2){width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
@@ -208,6 +207,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
 </main>
 
 <footer>
+ <div id="fTr" aria-live="polite" hidden></div>
  <div id="tl" aria-label="Lesson timeline"><div id="segs"></div><div id="head" hidden></div></div>
  <div class="ctl">
   <div class="grp">
@@ -218,10 +218,11 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
    <button id="bStudy" class="mob" aria-label="Open the study panel">Study</button>
   </div>
   <div class="grp">
+   <button id="tVid" aria-pressed="true" title="Show or hide the video (V)" hidden>Video</button>
    <button id="tLoop" aria-pressed="false" title="Repeat the current line (L)">Loop line</button>
    <button id="tAuto" aria-pressed="false" title="Pause after each line so you can repeat it (A)">Auto-pause</button>
    <button id="tHide" aria-pressed="false" title="Blur the transcript for blind listening (H)">Hide text</button>
-   <button id="tTr" aria-pressed="true" title="Show translations under lines (T)">Translation</button>
+   <button id="tTr" aria-pressed="true" title="Show the current line’s translation (T)">Translation</button>
    <select id="rate" aria-label="Speed"><option value="0.6">0.6×</option><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1">1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option></select>
   </div>
   <span id="time"></span>
@@ -304,7 +305,7 @@ try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 if(!S||!Array.isArray(S.lessons))S={lessons:[],cur:null,vocab:[],set:{}};
 if(!Array.isArray(S.vocab))S.vocab=[];
 if(!S.demoGone&&!S.lessons.some(l=>l.id===DEMO.id))S.lessons.unshift(structuredClone(DEMO));
-S.set=Object.assign({rate:1,loop:false,auto:false,hide:false,showTr:true,native:'English'},S.set||{});
+S.set=Object.assign({rate:1,loop:false,auto:false,hide:false,showTr:true,showVid:true,native:'English'},S.set||{});
 if(!S.lessons.some(l=>l.id===S.cur))S.cur=S.lessons[0]?.id||null;
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const L=()=>S.lessons.find(l=>l.id===S.cur);
@@ -346,11 +347,11 @@ function populateSel(){
  $('bDel').disabled=!L();
 }
 function renderTx(){
- const l=L(),tx=$('tx');
+ const l=L(),tx=$('tx');renderFTr();
  document.body.classList.toggle('hide',!!S.set.hide);
  if(!l){tx.innerHTML=`<div class="empty"><h2>Start a lesson</h2><p style="margin:0">Bring an episode, a video clip or any text in the language you’re learning. Echo splits it into lines you can loop, shadow and look up word by word.</p><div class="btns"><button class="pri" id="eImp">New lesson</button>${S.demoGone?'<button id="eDemo">Restore the sample lesson</button>':''}</div></div>`;return}
  if(!l.cues.length){tx.innerHTML=`<div class="empty"><h2>${l.job?'Working on the transcript':'No transcript yet'}</h2><p class="hint" style="margin:0">${l.job?'The lines appear here as soon as they’re ready. You can already play the audio.':'Use Transcribe above to make one with Gemini.'}</p></div>`;return}
- tx.innerHTML=l.cues.map((c,i)=>`<div class="row${i===idx?' on':''}" data-i="${i}"><div class="t">${l.kind==='media'?fmt(c.start):i+1}</div><div>${c.who?`<div class="who">${esc(c.who)}</div>`:''}<div class="s" lang="${esc(l.lang)}">${words(c.text,l.lang)}</div>${S.set.showTr&&c.tr?`<div class="tr">${esc(c.tr)}</div>`:''}</div></div>`).join('');
+ tx.innerHTML=l.cues.map((c,i)=>`<div class="row${i===idx?' on':''}" data-i="${i}"><div class="t">${l.kind==='media'?fmt(c.start):i+1}</div><div>${c.who?`<div class="who">${esc(c.who)}</div>`:''}<div class="s" lang="${esc(l.lang)}">${words(c.text,l.lang)}</div></div></div>`).join('');
 }
 function total(){const l=L();if(!l||!l.cues.length)return 1;return l.kind==='media'?(isFinite(media.duration)&&media.duration>0?media.duration:l.cues.at(-1).end||1):l.cues.length}
 function drawTL(){
@@ -375,11 +376,20 @@ function setIdx(i){
  const ch=i!==idx;idx=i;
  $('tx').querySelectorAll('.row').forEach((r,j)=>{r.classList.toggle('on',j===i);if(j!==i)r.classList.remove('peek')});
  $('segs').querySelectorAll('.seg').forEach((s,j)=>s.classList.toggle('on',j===i));
- if(ch){l.pos=i;save();renderStudy();follow()}
+ if(ch){delete $('fTr').dataset.peek;l.pos=i;save();renderStudy();follow()}
  updTime();
 }
+// the current line's translation, shown in the control panel
+function renderFTr(){
+ const l=L(),c=l?.cues[idx],f=$('fTr'),t=S.set.showTr&&c?.tr||'';
+ f.hidden=!t;f.textContent=t;
+ f.classList.toggle('blur',!!t&&!!S.set.hide&&!f.dataset.peek);
+}
+$('fTr').onclick=()=>{const f=$('fTr');if(f.classList.contains('blur')){f.dataset.peek='1';f.classList.remove('blur')}};
+function vidOn(){const l=L();return !!(l&&l.kind==='media'&&l.video)}
+function syncVid(){$('stage').classList.toggle('vid',vidOn()&&!!S.set.showVid);$('tVid').hidden=!vidOn()}
 function syncToggles(){
- const m={tLoop:'loop',tAuto:'auto',tHide:'hide',tTr:'showTr'};
+ const m={tLoop:'loop',tAuto:'auto',tHide:'hide',tTr:'showTr',tVid:'showVid'};
  for(const id in m)$(id).setAttribute('aria-pressed',String(!!S.set[m[id]]));
  $('rate').value=String(S.set.rate);
  $('wc').textContent=S.vocab.length;
@@ -393,7 +403,7 @@ function renderStudy(){
  if(!c)return;
  $('sPos').textContent=`Line ${idx+1} of ${l.cues.length}${c.who?' · '+c.who:''} · ${langName(l.lang)}`;
  $('sLine').innerHTML=words(c.text,l.lang);$('sLine').lang=l.lang;
- $('sTr').textContent=c.tr||'';
+ $('sTr').textContent=c.tr||'';renderFTr();
  $('bEx').hidden=$('bTr').hidden=$('bAll').hidden=!sample;
  $('bTr').textContent=c.tr?'Translate again':'Translate';trButton();
  $('aiHint').hidden=!!sample;
@@ -479,7 +489,7 @@ async function openLesson(){
  stopAll();
  const l=L();idx=l?Math.min(l.pos||0,Math.max(0,l.cues.length-1)):0;
  vel.removeAttribute('src');vel.load();if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=null;
- $('stage').classList.toggle('vid',!!(l&&l.kind==='media'&&l.video));$('reattach').hidden=true;
+ syncVid();$('reattach').hidden=true;
  populateSel();renderTx();drawTL();renderStudy();syncToggles();updTime();renderLbar();
  requestAnimationFrame(follow);
  autoTranslate(l);
@@ -640,7 +650,7 @@ async function translateLine(){
  try{
   const r=await sample(`Translate this ${langName(l.lang)} sentence into natural ${S.set.native}. Reply with the translation only, no quotes or notes.\n\n${c.text}`);c.tr=r.text.trim();
   c.trl=S.set.native;
-  save();renderTx();if(L()===l&&l.cues[idx]===c){$('sTr').textContent=c.tr}
+  save();renderTx();if(L()===l&&l.cues[idx]===c){$('sTr').textContent=c.tr;renderFTr()}
  }catch(e){aiErr(e)}
  b.disabled=false;b.textContent=c.tr?'Translate again':'Translate';
 }
@@ -773,8 +783,8 @@ $('play').onclick=togglePlay;
 $('bPrev').onclick=()=>go(idx-1,playing);
 $('bNext').onclick=()=>go(idx+1,playing);
 $('bRe').onclick=()=>go(idx,true);
-function tog(k){S.set[k]=!S.set[k];save();syncToggles();if(k==='hide'||k==='showTr')renderTx();if(k==='loop'&&!S.set.loop)guard=-1}
-$('tLoop').onclick=()=>tog('loop');$('tAuto').onclick=()=>tog('auto');$('tHide').onclick=()=>tog('hide');$('tTr').onclick=()=>tog('showTr');
+function tog(k){S.set[k]=!S.set[k];save();syncToggles();if(k==='hide'||k==='showTr')renderTx();if(k==='showVid')syncVid();if(k==='loop'&&!S.set.loop)guard=-1}
+$('tLoop').onclick=()=>tog('loop');$('tAuto').onclick=()=>tog('auto');$('tHide').onclick=()=>tog('hide');$('tTr').onclick=()=>tog('showTr');$('tVid').onclick=()=>tog('showVid');
 $('rate').onchange=()=>{S.set.rate=+$('rate').value;save();media.playbackRate=S.set.rate};
 $('lesson').onchange=()=>{S.cur=$('lesson').value;save();openLesson()};
 $('bTr').onclick=translateLine;$('bEx').onclick=explainLine;$('bAll').onclick=translateAll;$('bEdit').onclick=openEdit;
@@ -860,7 +870,7 @@ addEventListener('keydown',e=>{
  else if(k==='ArrowLeft'){e.preventDefault();go(idx-1,playing)}
  else if(k==='ArrowRight'){e.preventDefault();go(idx+1,playing)}
  else if(k==='ArrowUp'){e.preventDefault();go(idx,true)}
- else if(k==='l')tog('loop');else if(k==='a')tog('auto');else if(k==='h')tog('hide');else if(k==='t')tog('showTr');
+ else if(k==='l')tog('loop');else if(k==='a')tog('auto');else if(k==='h')tog('hide');else if(k==='t')tog('showTr');else if(k==='v'&&vidOn())tog('showVid');
 });
 
 // boot
