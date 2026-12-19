@@ -737,7 +737,7 @@ function renderEx(c,note){
  box.innerHTML=(note?`<p class="hint" style="margin:0">${esc(note)}</p>`:'')+`<div class="md">${md(c.ex||'')}</div>`;
  if(!c.ex)return;
  const LN=langName(l.lang),N=S.set.native;
- askBox(box,{chips:c.exQ||[],placeholder:'Ask about this sentence…',
+ askBox(box,{chips:['Give me more example sentences like this one',...(c.exQ||[])],placeholder:'Ask about this sentence…',
   prompt:(q,h)=>`You are a friendly ${LN} teacher helping a learner whose language is ${N}. Sentence: "${c.text}".
 Your explanation of it so far:
 ${c.ex}${histText(h)}
@@ -865,15 +865,21 @@ Explain how this word works in THIS sentence. Write every value in ${N}; quote $
  "form": "the exact form used here (case, gender, number, tense, person, mood, comparison...) and why the sentence needs that form",
  "partners": "words in this sentence that belong with it: a preposition it takes or that governs it (and the case that preposition needs), particles or verb parts, an article, a fixed phrase. Empty string if none",
  "grammar": "the important grammar rules for this word here, e.g. separable or reflexive verb, verb position, case after a preposition, agreement, word order; 1 to 3 short sentences",
+ "prepositions": "prepositions this word is commonly used with in general (verb/noun/adjective + preposition), each with the case it needs and what it means, e.g. 'über + accusative: about'. Empty string if the word has no typical prepositions",
+ "synonyms": ["up to 4 ${LN} words or phrases with a similar meaning in this context"],
+ "antonyms": ["up to 3 ${LN} words with the opposite meaning; empty list if there is no real opposite"],
  "explore": ["three short follow-up questions the learner could ask next about this word, in ${N}"]}`);
   if(curW!==o)return;
-  for(const k of ['lemma','pos','meaning','form','partners','grammar'])o[k]=String(r?.[k]??'').trim();
+  for(const k of ['lemma','pos','meaning','form','partners','grammar','prepositions'])o[k]=String(r?.[k]??'').trim();
+  const lst=v=>(Array.isArray(v)?v:String(v||'').split(/[,;]/)).map(x=>String(x).trim()).filter(Boolean);
+  const syn=lst(r?.synonyms),ant=lst(r?.antonyms);
   o.note=[o.form,o.partners,o.grammar].filter(Boolean).join(' ');
   $('wHead').textContent=[o.lemma&&o.lemma.toLowerCase()!==w.toLowerCase()?o.lemma:'',o.pos].filter(Boolean).join(' · ');
   $('wMean').textContent=o.meaning;
-  $('wInfo').innerHTML=[['In this sentence',o.form],['Goes with',o.partners],['Grammar',o.grammar]].filter(x=>x[1]).map(([h,t])=>`<div class="wsec"><b>${h}</b><div>${md(t).replace(/^<p>|<\/p>$/g,'')}</div></div>`).join('');
+  const wl=a=>a.map(x=>`<span lang="${esc(l.lang)}">${esc(x)}</span>`).join(', ');
+  $('wInfo').innerHTML=[['In this sentence',o.form],['Goes with',o.partners],['Grammar',o.grammar],['Prepositions',o.prepositions],['Synonyms',syn.length?'@'+wl(syn):''],['Antonyms',ant.length?'@'+wl(ant):'']].filter(x=>x[1]).map(([h,t])=>`<div class="wsec"><b>${h}</b><div>${t[0]==='@'?t.slice(1):md(t).replace(/^<p>|<\/p>$/g,'')}</div></div>`).join('');
   const info=()=>`Word: "${w}" (${[o.lemma,o.pos].filter(Boolean).join(', ')}), meaning here: ${o.meaning}.`;
-  askBox($('wAsk'),{chips:Array.isArray(r?.explore)?r.explore.map(String):[],placeholder:'Ask about this word…',
+  askBox($('wAsk'),{chips:['Give me more example sentences with this word',...(Array.isArray(r?.explore)?r.explore.map(String):[])],placeholder:'Ask about this word…',
    prompt:(q,h)=>`You are a friendly ${LN} teacher helping a learner whose language is ${N}. Sentence: "${c.text}". ${info()}${histText(h)}
 
 The learner asks about this word: "${q}"
