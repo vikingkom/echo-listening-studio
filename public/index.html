@@ -112,6 +112,8 @@ a.btnlink:hover{background:var(--bg)}
 .md ul{padding-left:20px;display:grid;gap:4px}
 .md h4{font:700 15px/1.3 Outfit,system-ui,sans-serif;margin:6px 0 0;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .wsec{display:grid;gap:2px}
+.wsyn{display:grid;gap:2px;font-size:15px}.wsyn b,.idiom b{font:700 13px/1.3 Outfit,system-ui,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+.idiom{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:var(--soft);border-left:3px solid var(--hot)}.idiom button{min-height:36px;flex:none}
 .wsec>b{font:700 13px/1.3 Outfit,system-ui,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .ask{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
 .ask .lbl{font-size:13px;color:var(--mute);font-weight:600}
@@ -953,7 +955,7 @@ async function lookup(w,i,k){
  const sw=k!=null?$('sLine').querySelectorAll('.w')[k]:null;if(sw)sw.classList.add('sel');
  const o={id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,lemma:'',pos:'',meaning:'',note:'',sentence:c.text,lang:l.lang,lesson:l.title,added:Date.now()};curW=o;
  const box=$('word');box.hidden=false;openSheet();requestAnimationFrame(()=>{const st=$('study');if(phone())st.scrollTop=0;else box.scrollIntoView({block:'nearest',behavior:'smooth'})});
- box.innerHTML=`<div class="wh"><h3 lang="${esc(l.lang)}">${esc(w)}</h3><button id="wSay" aria-label="Hear the word"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Hear</button></div><div id="wHead" class="hint"></div><div id="wMean" style="font-weight:600"></div><div id="wInfo" class="md"></div><div id="wAsk"></div><div class="btns"><button id="wSave" class="pri">Save word</button><button id="wX">Close</button></div>`;
+ box.innerHTML=`<div class="wh"><h3 lang="${esc(l.lang)}">${esc(w)}</h3><button id="wSay" aria-label="Hear the word"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Hear</button></div><div id="wHead" class="hint"></div><div id="wMean" style="font-weight:600"></div><div id="wSyn" class="wsyn"></div><div id="wIdiom"></div><div id="wInfo" class="md"></div><div id="wAsk"></div><div class="btns"><button id="wSave" class="pri">Save word</button><button id="wX">Close</button></div>`;
  $('wHead').innerHTML=sample?'Looking it up…':'Meanings come from Gemini: <button class="linkish" data-a="set">add your API key</button>. You can still save the word with its sentence.';
  if(S.vocab.some(v=>v.lang===l.lang&&v.word.toLowerCase()===w.toLowerCase())){$('wSave').textContent='Saved';$('wSave').disabled=true}
  if(!sample)return;
@@ -961,16 +963,19 @@ async function lookup(w,i,k){
  try{
   const LN=langName(l.lang),N=S.set.native;
   const r=await sample.json(`You are a ${LN} teacher. A learner whose language is ${N} tapped the word "${w}" in this sentence: "${c.text}"
-Explain how this word works in THIS sentence. Write every value in ${N}; quote ${LN} words as they are. Return only JSON:
-{"lemma": "dictionary form (for nouns with article and plural, for verbs the infinitive plus key forms)",
- "pos": "part of speech",
- "meaning": "short meaning in this context",
- "form": "the exact form used here (case, gender, number, tense, person, mood, comparison...) and why the sentence needs that form",
- "partners": "words in this sentence that belong with it: a preposition it takes or that governs it (and the case that preposition needs), particles or verb parts, an article, a fixed phrase. Empty string if none",
- "grammar": "the important grammar rules for this word here, e.g. separable or reflexive verb, verb position, case after a preposition, agreement, word order; 1 to 3 short sentences",
- "prepositions": "prepositions this word is commonly used with in general (verb/noun/adjective + preposition), each with the case it needs and what it means, e.g. 'über + accusative: about'. Empty string if the word has no typical prepositions",
- "synonyms": ["up to 4 ${LN} words or phrases with a similar meaning in this context"],
- "antonyms": ["up to 3 ${LN} words with the opposite meaning; empty list if there is no real opposite"],
+Explain how this word works in THIS sentence. Write explanations in ${N}; quote ${LN} words as they are.
+Be very brief: terse notes, not sentences, at most about 10 words each. Use short grammar shorthand as in learner dictionaries, e.g. "auf + Akk", "Perf., 1. Sg.", "Dat. Pl.", "trennb.", "refl." (use the usual short labels for ${LN}).
+Return only JSON:
+{"lemma": "dictionary form (nouns: article + plural, e.g. 'das Geschenk, -e'; verbs: infinitive + key forms)",
+ "pos": "part of speech, abbreviated (e.g. Verb, Nomen, Adj., Adv., Präp.)",
+ "meaning": "translation of the word in this context, 1 to 4 words",
+ "idiom": null, or if the word is part of an idiom, fixed expression or set phrase in this sentence: {"phrase": "the expression in its dictionary form", "meaning": "its translation in ${N}"},
+ "synonyms": ["up to 4 ${LN} words or phrases with a similar meaning here, never the word itself or its forms"],
+ "antonyms": ["up to 3 ${LN} opposites; empty list if none"],
+ "form": "the exact form here and why, in shorthand, e.g. 'Akk. Sg., direct object'",
+ "partners": "words in this sentence that belong with it, in shorthand, e.g. 'mich … über + Akk'. Empty string if none",
+ "grammar": "the key rule for this word here, one short note, e.g. 'refl. verb, Perf. with haben'. Empty string if nothing notable",
+ "prepositions": "its usual prepositions in shorthand, e.g. 'über + Akk (about); auf + Akk (look forward to)'. Empty string if none",
  "explore": ["three short follow-up questions the learner could ask next about this word, in ${N}"]}`);
   if(curW!==o)return;
   for(const k of ['lemma','pos','meaning','form','partners','grammar','prepositions'])o[k]=String(r?.[k]??'').trim();
@@ -980,7 +985,16 @@ Explain how this word works in THIS sentence. Write every value in ${N}; quote $
   $('wHead').textContent=[o.lemma&&o.lemma.toLowerCase()!==w.toLowerCase()?o.lemma:'',o.pos].filter(Boolean).join(' · ');
   $('wMean').textContent=o.meaning;
   const wl=a=>a.map(x=>`<span lang="${esc(l.lang)}">${esc(x)}</span>`).join(', ');
-  $('wInfo').innerHTML=[['In this sentence',o.form],['Goes with',o.partners],['Grammar',o.grammar],['Prepositions',o.prepositions],['Synonyms',syn.length?'@'+wl(syn):''],['Antonyms',ant.length?'@'+wl(ant):'']].filter(x=>x[1]).map(([h,t])=>`<div class="wsec"><b>${h}</b><div>${t[0]==='@'?t.slice(1):md(t).replace(/^<p>|<\/p>$/g,'')}</div></div>`).join('');
+  $('wSyn').innerHTML=[['Syn.',syn],['Ant.',ant]].filter(x=>x[1].length).map(([h,a])=>`<div><b>${h}</b> ${wl(a)}</div>`).join('');
+  if(syn.length)o.note=['Syn.: '+syn.join(', '),o.note].join('. ');
+  const id=r?.idiom&&typeof r.idiom==='object'?{phrase:String(r.idiom.phrase||'').trim(),meaning:String(r.idiom.meaning||'').trim()}:null;
+  if(id?.phrase){
+   const got=()=>S.vocab.some(v=>v.lang===l.lang&&v.word.toLowerCase()===id.phrase.toLowerCase());
+   $('wIdiom').innerHTML=`<div class="idiom"><div><b>Idiom</b> <span lang="${esc(l.lang)}">${esc(id.phrase)}</span>${id.meaning?` — ${esc(id.meaning)}`:''}</div><button id="wSaveId">${got()?'Saved':'Save idiom'}</button></div>`;
+   $('wSaveId').disabled=got();
+   $('wSaveId').onclick=()=>{if(got())return;S.vocab.push({id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:id.phrase,lemma:'',pos:'idiom',meaning:id.meaning,note:'',sentence:c.text,lang:l.lang,lesson:l.title,added:Date.now()});save();syncToggles();$('wSaveId').textContent='Saved';$('wSaveId').disabled=true;toast('Idiom saved to your words.')};
+  }
+  $('wInfo').innerHTML=[['In this sentence',o.form],['Goes with',o.partners],['Grammar',o.grammar],['Prepositions',o.prepositions]].filter(x=>x[1]).map(([h,t])=>`<div class="wsec"><b>${h}</b><div>${t[0]==='@'?t.slice(1):md(t).replace(/^<p>|<\/p>$/g,'')}</div></div>`).join('');
   const info=()=>`Word: "${w}" (${[o.lemma,o.pos].filter(Boolean).join(', ')}), meaning here: ${o.meaning}.`;
   askBox($('wAsk'),{chips:['Give me more example sentences with this word',...(Array.isArray(r?.explore)?r.explore.map(String):[])],placeholder:'Ask about this word…',
    prompt:(q,h)=>`You are a friendly ${LN} teacher helping a learner whose language is ${N}. Sentence: "${c.text}". ${info()}${histText(h)}
