@@ -114,7 +114,7 @@ a.btnlink:hover{background:var(--bg)}
 .md h4{font:700 15px/1.3 Outfit,system-ui,sans-serif;margin:6px 0 0;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .wsec{display:grid;gap:2px}
 .wsyn{display:grid;gap:2px;font-size:15px}
-.wex ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:6px}.wex li{display:grid;padding-left:10px;border-left:2px solid var(--line);font-size:15px;line-height:1.35}.wex li .hint{font-size:13.5px}
+.wex ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:6px}.wex li{display:grid;gap:1px;padding-left:10px;border-left:3px solid var(--hot);font-size:15.5px;line-height:1.35}.wex li [lang]{font-weight:600}.wex li .tr{color:var(--ink);opacity:.8;font-size:15px}
 .wsyn b,.idiom b,.wex>b{font:700 13px/1.3 Outfit,system-ui,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
 .idiom{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:var(--soft);border-left:3px solid var(--hot)}.idiom button{min-height:36px;flex:none}
 .wsec>b{font:700 13px/1.3 Outfit,system-ui,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
@@ -963,7 +963,7 @@ async function lookup(w,i,k){
    for(const b of bits){const m=all.filter(x=>x.dataset.w.toLowerCase()===b);const pick=m.length>1&&sw?m.sort((a,z)=>Math.abs(all.indexOf(a)-k)-Math.abs(all.indexOf(z)-k))[0]:m[0];if(pick&&pick!==sw)pick.classList.add('sel')}
   }
   const exs=(Array.isArray(r?.examples)?r.examples:[]).map(x=>typeof x==='string'?{text:x,tr:''}:{text:String(x?.text||'').trim(),tr:String(x?.tr||'').trim()}).filter(x=>x.text).slice(0,4);
-  $('wEx').innerHTML=exs.length?`<b>Examples</b><ul>${exs.map(x=>`<li><span lang="${esc(l.lang)}">${esc(x.text)}</span>${x.tr?`<span class="hint">${esc(x.tr)}</span>`:''}</li>`).join('')}</ul>`:'';
+  $('wEx').innerHTML=exs.length?`<b>Examples</b><ul>${exs.map(x=>`<li><span lang="${esc(l.lang)}">${esc(x.text)}</span>${x.tr?`<span class="tr">${esc(x.tr)}</span>`:''}</li>`).join('')}</ul>`:'';
   $('wMean').textContent=o.meaning;
   const wl=a=>a.map(x=>`<span lang="${esc(l.lang)}">${esc(x)}</span>`).join(', ');
   $('wSyn').innerHTML=[['Syn.',syn],['Ant.',ant]].filter(x=>x[1].length).map(([h,a])=>`<div><b>${h}</b> ${wl(a)}</div>`).join('');

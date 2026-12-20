@@ -38,7 +38,7 @@ Your explanation of it so far:
 ${explanation}${hist(history)}
 
 The learner asks about this sentence: "${question}"
-Answer in ${N}, clearly and briefly (under 170 words), with short ${LN} examples where useful. You may use "- " bullets and **bold**; no other markdown.`;
+Answer in ${N}, clearly and briefly (under 170 words), with short ${LN} examples where useful. Put the ${N} translation right after every ${LN} example, e.g. "- **Wir steuern den Hafen an.** — We are heading for the port." You may use "- " bullets and **bold**; no other markdown.`;
 
   // A tapped word. Answer: JSON (see the fields below; index.html reads them).
   P.word = ({ LN, N, word, text }) => `You are a ${LN} teacher. A learner whose language is ${N} tapped the word "${word}" in this sentence: "${text}"
@@ -64,7 +64,7 @@ Return only JSON:
   P.wordQuestion = ({ LN, N, text, info, history, question }) => `You are a friendly ${LN} teacher helping a learner whose language is ${N}. Sentence: "${text}". ${info}${hist(history)}
 
 The learner asks about this word: "${question}"
-Answer in ${N}, clearly and briefly (under 150 words), with short ${LN} examples where useful. You may use "- " bullets and **bold**; no other markdown.`;
+Answer in ${N}, clearly and briefly (under 150 words), with short ${LN} examples where useful. Put the ${N} translation right after every ${LN} example, e.g. "- **Wir steuern den Hafen an.** — We are heading for the port." You may use "- " bullets and **bold**; no other markdown.`;
 
   // The suggestion buttons that are always offered first.
   P.moreWordExamples = 'Give me more example sentences with this word';
