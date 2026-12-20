@@ -6,6 +6,7 @@
 <title>Echo listening studio</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="prompts.js"></script>
 <script src="gemini.js"></script>
 <meta name="theme-color" content="#2440e6">
 <meta name="mobile-web-app-capable" content="yes">
@@ -112,7 +113,9 @@ a.btnlink:hover{background:var(--bg)}
 .md ul{padding-left:20px;display:grid;gap:4px}
 .md h4{font:700 15px/1.3 Outfit,system-ui,sans-serif;margin:6px 0 0;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .wsec{display:grid;gap:2px}
-.wsyn{display:grid;gap:2px;font-size:15px}.wsyn b,.idiom b{font:700 13px/1.3 Outfit,system-ui,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+.wsyn{display:grid;gap:2px;font-size:15px}
+.wex ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:6px}.wex li{display:grid;padding-left:10px;border-left:2px solid var(--line);font-size:15px;line-height:1.35}.wex li .hint{font-size:13.5px}
+.wsyn b,.idiom b,.wex>b{font:700 13px/1.3 Outfit,system-ui,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
 .idiom{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:var(--soft);border-left:3px solid var(--hot)}.idiom button{min-height:36px;flex:none}
 .wsec>b{font:700 13px/1.3 Outfit,system-ui,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .ask{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
@@ -826,7 +829,7 @@ async function transcribe(l,blob){
 async function translateLine(){
  const l=L(),c=l.cues[idx],b=$('bTr');b.disabled=true;b.textContent='Translating…';
  try{
-  const r=await sample(`Translate this ${langName(l.lang)} sentence into natural ${S.set.native}. Reply with the translation only, no quotes or notes.\n\n${c.text}`);c.tr=r.text.trim();
+  const r=await sample(EchoPrompts.translateLine({LN:langName(l.lang),N:S.set.native,text:c.text}));c.tr=r.text.trim();
   c.trl=S.set.native;
   save();renderTx();if(L()===l&&l.cues[idx]===c){$('sTr').textContent=c.tr;renderFTr()}
  }catch(e){aiErr(e)}
@@ -842,29 +845,14 @@ function renderEx(c,note){
  box.innerHTML=(note?`<p class="hint" style="margin:0">${esc(note)}</p>`:'')+`<div class="md">${md(c.ex||'')}</div>`;
  if(!c.ex)return;
  const LN=langName(l.lang),N=S.set.native;
- askBox(box,{chips:['Give me more example sentences like this one',...(c.exQ||[])],placeholder:'Ask about this sentence…',
-  prompt:(q,h)=>`You are a friendly ${LN} teacher helping a learner whose language is ${N}. Sentence: "${c.text}".
-Your explanation of it so far:
-${c.ex}${histText(h)}
-
-The learner asks about this sentence: "${q}"
-Answer in ${N}, clearly and briefly (under 170 words), with short ${LN} examples where useful. You may use "- " bullets and **bold**; no other markdown.`});
+ askBox(box,{chips:[EchoPrompts.moreLineExamples,...(c.exQ||[])],placeholder:'Ask about this sentence…',
+  prompt:(q,h)=>EchoPrompts.lineQuestion({LN,N,text:c.text,explanation:c.ex,history:h,question:q})});
 }
 async function explainLine(){
  const l=L(),c=l.cues[idx],box=$('sEx'),b=$('bEx');box.hidden=false;box.innerHTML='<p class="hint" style="margin:0">Thinking…</p>';b.disabled=true;
  const LN=langName(l.lang),N=S.set.native;
  try{
-  const r=await sample(`You are a friendly ${LN} teacher. A learner whose language is ${N} is studying this line${c.who?` (said by ${c.who})`:''}:
-
-"${c.text}"
-
-Write in ${N} (quote ${LN} words as they are), under 300 words, in these sections, each starting with a line "## <heading>" (headings in ${N}):
-1. Translation: a natural translation.
-2. Word by word: a "- " bullet for each important word or phrase of the line, in **bold**: its dictionary form, the form used here (case, tense, person...) and its role, and how it connects to the other words (which word a preposition belongs to and the case it needs, verb parts that belong together, agreement, separable verbs).
-3. Grammar: the rules this line shows (word order, cases, tenses, constructions), each explained in one or two sentences with how it applies here.
-4. Notes: idioms, register, slang or cultural notes. Leave this section out if there is nothing useful.
-Use only "## " headings, "- " bullets and **bold**; no other markdown.
-At the very end, on its own line, write "QUESTIONS:" followed by three short follow-up questions in ${N} the learner might ask about this line, separated by " | ".`,{onText:({text})=>{if(l.cues[idx]===c){box.innerHTML='<div class="md">'+md(splitQ(text).text)+'</div>'}}});
+  const r=await sample(EchoPrompts.explainLine({LN,N,text:c.text,who:c.who}),{onText:({text})=>{if(l.cues[idx]===c){box.innerHTML='<div class="md">'+md(splitQ(text).text)+'</div>'}}});
   const sp=splitQ(r.text.trim());c.ex=sp.text;c.exQ=sp.qs.slice(0,4);save();if(l.cues[idx]===c)renderEx(c);
  }catch(e){
   if(l.cues[idx]===c)renderEx(c,e?.message||'Gemini couldn’t answer.');
@@ -893,7 +881,7 @@ async function translateLesson(l,{force=false,quiet=false}={}){
   for(let s=0;s<todo.length;s+=N){
    if(!S.lessons.includes(l)||S.set.native!==native)break; // lesson deleted or language changed: stop
    const part=todo.slice(s,s+N);
-   const r=await sample.json(`Translate each ${langName(l.lang)} line into natural ${native}, using the surrounding lines for context. Return only a JSON array of exactly ${part.length} strings in the same order.\n\n${JSON.stringify(part.map(c=>c.text))}`);
+   const r=await sample.json(EchoPrompts.translateLines({LN:langName(l.lang),N:native,texts:part.map(c=>c.text)}));
    if(!Array.isArray(r)||r.length!==part.length)throw {message:'the translation came back out of step'};
    part.forEach((c,i)=>{c.tr=String(r[i]??'').trim();c.trl=native});
    p.done+=part.length;save();
@@ -946,7 +934,6 @@ function askBox(host,{chips,placeholder,prompt}){
  setChips(chips);
  return {setChips};
 }
-const histText=h=>h.length?'\n\nEarlier in this conversation:\n'+h.map(x=>`Q: ${x.q}\nA: ${x.a}`).join('\n'):'';
 
 let curW=null;
 async function lookup(w,i,k){
@@ -955,34 +942,28 @@ async function lookup(w,i,k){
  const sw=k!=null?$('sLine').querySelectorAll('.w')[k]:null;if(sw)sw.classList.add('sel');
  const o={id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,lemma:'',pos:'',meaning:'',note:'',sentence:c.text,lang:l.lang,lesson:l.title,added:Date.now()};curW=o;
  const box=$('word');box.hidden=false;openSheet();requestAnimationFrame(()=>{const st=$('study');if(phone())st.scrollTop=0;else box.scrollIntoView({block:'nearest',behavior:'smooth'})});
- box.innerHTML=`<div class="wh"><h3 lang="${esc(l.lang)}">${esc(w)}</h3><button id="wSay" aria-label="Hear the word"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Hear</button></div><div id="wHead" class="hint"></div><div id="wMean" style="font-weight:600"></div><div id="wSyn" class="wsyn"></div><div id="wIdiom"></div><div id="wInfo" class="md"></div><div id="wAsk"></div><div class="btns"><button id="wSave" class="pri">Save word</button><button id="wX">Close</button></div>`;
+ box.innerHTML=`<div class="wh"><h3 lang="${esc(l.lang)}">${esc(w)}</h3><button id="wSay" aria-label="Hear the word"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Hear</button></div><div id="wHead" class="hint"></div><div id="wMean" style="font-weight:600"></div><div id="wSyn" class="wsyn"></div><div id="wIdiom"></div><div id="wEx" class="wex"></div><div id="wInfo" class="md"></div><div id="wAsk"></div><div class="btns"><button id="wSave" class="pri">Save word</button><button id="wX">Close</button></div>`;
  $('wHead').innerHTML=sample?'Looking it up…':'Meanings come from Gemini: <button class="linkish" data-a="set">add your API key</button>. You can still save the word with its sentence.';
  if(S.vocab.some(v=>v.lang===l.lang&&v.word.toLowerCase()===w.toLowerCase())){$('wSave').textContent='Saved';$('wSave').disabled=true}
  if(!sample)return;
  if(!navigator.onLine){$('wHead').textContent='You’re offline: meanings need the internet. You can still save the word with its sentence.';return}
  try{
   const LN=langName(l.lang),N=S.set.native;
-  const r=await sample.json(`You are a ${LN} teacher. A learner whose language is ${N} tapped the word "${w}" in this sentence: "${c.text}"
-Explain how this word works in THIS sentence. Write explanations in ${N}; quote ${LN} words as they are.
-Be very brief: terse notes, not sentences, at most about 10 words each. Use short grammar shorthand as in learner dictionaries, e.g. "auf + Akk", "Perf., 1. Sg.", "Dat. Pl.", "trennb.", "refl." (use the usual short labels for ${LN}).
-Return only JSON:
-{"lemma": "dictionary form (nouns: article + plural, e.g. 'das Geschenk, -e'; verbs: infinitive + key forms)",
- "pos": "part of speech, abbreviated (e.g. Verb, Nomen, Adj., Adv., Präp.)",
- "meaning": "translation of the word in this context, 1 to 4 words",
- "idiom": null, or if the word is part of an idiom, fixed expression or set phrase in this sentence: {"phrase": "the expression in its dictionary form", "meaning": "its translation in ${N}"},
- "synonyms": ["up to 4 ${LN} words or phrases with a similar meaning here, never the word itself or its forms"],
- "antonyms": ["up to 3 ${LN} opposites; empty list if none"],
- "form": "the exact form here and why, in shorthand, e.g. 'Akk. Sg., direct object'",
- "partners": "words in this sentence that belong with it, in shorthand, e.g. 'mich … über + Akk'. Empty string if none",
- "grammar": "the key rule for this word here, one short note, e.g. 'refl. verb, Perf. with haben'. Empty string if nothing notable",
- "prepositions": "its usual prepositions in shorthand, e.g. 'über + Akk (about); auf + Akk (look forward to)'. Empty string if none",
- "explore": ["three short follow-up questions the learner could ask next about this word, in ${N}"]}`);
+  const r=await sample.json(EchoPrompts.word({LN,N,word:w,text:c.text}));
   if(curW!==o)return;
-  for(const k of ['lemma','pos','meaning','form','partners','grammar','prepositions'])o[k]=String(r?.[k]??'').trim();
+  for(const k of ['lemma','pos','meaning','form','partners','grammar','prepositions','parts'])o[k]=String(r?.[k]??'').trim();
   const lst=v=>(Array.isArray(v)?v:String(v||'').split(/[,;]/)).map(x=>String(x).trim()).filter(Boolean);
   const syn=lst(r?.synonyms),ant=lst(r?.antonyms);
   o.note=[o.form,o.partners,o.grammar].filter(Boolean).join(' ');
   $('wHead').textContent=[o.lemma&&o.lemma.toLowerCase()!==w.toLowerCase()?o.lemma:'',o.pos].filter(Boolean).join(' · ');
+  if(o.parts&&/…|\.\.\./.test(o.parts)){ // a split verb: show it whole and mark its other part in the sentence
+   box.querySelector('.wh h3').textContent=o.parts.replace(/\.\.\./g,'…');
+   o.word=o.parts.replace(/\.\.\./g,'…');
+   const bits=o.parts.split(/…|\.\.\./).map(x=>x.trim().toLowerCase()).filter(Boolean),all=[...$('sLine').querySelectorAll('.w')];
+   for(const b of bits){const m=all.filter(x=>x.dataset.w.toLowerCase()===b);const pick=m.length>1&&sw?m.sort((a,z)=>Math.abs(all.indexOf(a)-k)-Math.abs(all.indexOf(z)-k))[0]:m[0];if(pick&&pick!==sw)pick.classList.add('sel')}
+  }
+  const exs=(Array.isArray(r?.examples)?r.examples:[]).map(x=>typeof x==='string'?{text:x,tr:''}:{text:String(x?.text||'').trim(),tr:String(x?.tr||'').trim()}).filter(x=>x.text).slice(0,4);
+  $('wEx').innerHTML=exs.length?`<b>Examples</b><ul>${exs.map(x=>`<li><span lang="${esc(l.lang)}">${esc(x.text)}</span>${x.tr?`<span class="hint">${esc(x.tr)}</span>`:''}</li>`).join('')}</ul>`:'';
   $('wMean').textContent=o.meaning;
   const wl=a=>a.map(x=>`<span lang="${esc(l.lang)}">${esc(x)}</span>`).join(', ');
   $('wSyn').innerHTML=[['Syn.',syn],['Ant.',ant]].filter(x=>x[1].length).map(([h,a])=>`<div><b>${h}</b> ${wl(a)}</div>`).join('');
@@ -996,11 +977,8 @@ Return only JSON:
   }
   $('wInfo').innerHTML=[['In this sentence',o.form],['Goes with',o.partners],['Grammar',o.grammar],['Prepositions',o.prepositions]].filter(x=>x[1]).map(([h,t])=>`<div class="wsec"><b>${h}</b><div>${t[0]==='@'?t.slice(1):md(t).replace(/^<p>|<\/p>$/g,'')}</div></div>`).join('');
   const info=()=>`Word: "${w}" (${[o.lemma,o.pos].filter(Boolean).join(', ')}), meaning here: ${o.meaning}.`;
-  askBox($('wAsk'),{chips:['Give me more example sentences with this word',...(Array.isArray(r?.explore)?r.explore.map(String):[])],placeholder:'Ask about this word…',
-   prompt:(q,h)=>`You are a friendly ${LN} teacher helping a learner whose language is ${N}. Sentence: "${c.text}". ${info()}${histText(h)}
-
-The learner asks about this word: "${q}"
-Answer in ${N}, clearly and briefly (under 150 words), with short ${LN} examples where useful. You may use "- " bullets and **bold**; no other markdown.`});
+  askBox($('wAsk'),{chips:[EchoPrompts.moreWordExamples,...(Array.isArray(r?.explore)?r.explore.map(String):[])],placeholder:'Ask about this word…',
+   prompt:(q,h)=>EchoPrompts.wordQuestion({LN,N,text:c.text,info:info(),history:h,question:q})});
  }catch(e){if(curW===o)$('wHead').textContent=e?.message||'Couldn’t look it up.'}
 }
 

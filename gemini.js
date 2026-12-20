@@ -197,9 +197,7 @@
   async function segments(media, lang, { youtube = false, total = 0, onCues, onProgress, onLabel, signal } = {}) {
     const out = []; let from = 0, L = lang || '';
     for (let round = 0; round < 12; round++) {
-      const prompt = `Transcribe all speech in this ${youtube ? 'video' : 'recording'} word for word, in the language it is spoken${L ? ` (${L})` : ''}; do not translate or summarize. `
-        + 'Return JSON: "language" is the ISO 639-1 code of the spoken language; "segments" lists one sentence each, in order, with "start" and "end" in seconds from the beginning of the media and "text" with normal punctuation. Leave out music, noises and silence.'
-        + (from ? ` Start with the first sentence that begins at or after ${from.toFixed(1)} seconds.` : '');
+      const prompt = EchoPrompts.transcribe({ video: youtube, lang: L, from });
       const part = media.inline ? { inline_data: media.inline } : { file_data: { file_uri: media.uri, ...(media.mimeType ? { mime_type: media.mimeType } : {}) } };
       if (youtube && from) part.video_metadata = { start_offset: Math.floor(from) + 's' };
       const req = { contents: [{ role: 'user', parts: [part, { text: prompt }] }],
