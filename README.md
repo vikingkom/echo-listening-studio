@@ -55,6 +55,7 @@ git push origin main; git push origin "$(git subtree split --prefix public main)
 ## Files
 
 - `public/index.html`: the app (player, lessons, study panel, Settings).
+- `public/prompts.js`: every prompt Echo sends to Gemini (transcription, translation, line and word explanations, follow-up questions).
 - `public/gemini.js`: the Gemini calls (streamed answers, file upload, transcription).
 - `public/sw.js`: the service worker that keeps the app available offline.
 - `public/manifest.webmanifest` and the icons: for installing it on a phone.
