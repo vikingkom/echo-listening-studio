@@ -16,6 +16,8 @@ On Android, once Echo is installed, it appears in the **Share** menu of other ap
 
 **Bookmarks:** tap the bookmark button in the control bar (or press B) to bookmark the line you are on; bookmarked lines get a marker in the transcript. The bookmark button at the top lists every bookmark across your lessons: tap one to jump back to that line.
 
+**Headphone and lock-screen buttons:** while a lesson plays, the lock-screen player, Bluetooth remotes and headphone buttons control Echo. In Settings you choose what Next track and Previous track do, each with its own N: go back N lines and replay (Next track default, N = 2), hear the translation of the last N lines and then replay them (Previous track default, N = 2), go back N seconds, bookmark the current line, or next / previous line.
+
 ## What it does
 
 - **Lessons:** add an audio or video file. It stays on the device and plays offline. Gemini gets a copy to transcribe, which Echo deletes from Gemini afterwards.
