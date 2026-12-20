@@ -14,6 +14,8 @@ On Android, once Echo is installed, it appears in the **Share** menu of other ap
 
 **Lessons** (top left) opens your catalog: each lesson shows a picture (a frame from the video, or a coloured tile for audio), its length, how far you have got, and the date you added it. Tap a lesson to open it, or the bin to delete it.
 
+**Bookmarks:** tap the bookmark button in the control bar (or press B) to bookmark the line you are on; bookmarked lines get a marker in the transcript. The bookmark button at the top lists every bookmark across your lessons: tap one to jump back to that line.
+
 ## What it does
 
 - **Lessons:** add an audio or video file. It stays on the device and plays offline. Gemini gets a copy to transcribe, which Echo deletes from Gemini afterwards.
