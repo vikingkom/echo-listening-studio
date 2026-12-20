@@ -780,13 +780,22 @@ const GK='echo.gemini.key';
 EchoGemini.key=localStorage.getItem(GK)||'';
 const hasKey=()=>!!EchoGemini.key;
 const offMsg=()=>'You’re offline. This needs the internet.';
+// Answers Gemini already gave are kept on this device (word lookups and questions), so asking the same
+// thing again costs no request, is instant and works offline. Keyed by model + the exact prompt.
+const AIC='echo.aicache',AIC_MAX=300;
+let aic=null;const aicLoad=()=>{if(!aic){try{aic=JSON.parse(localStorage.getItem(AIC))||{}}catch(e){aic={}}}return aic};
+const aicKey=(prompt,json)=>{let h=2166136261;const t=(S.set.gemModel||'')+'|'+(json?1:0)+'|'+prompt;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)+t.length.toString(36)};
+function aicPut(k,text){const c=aicLoad();c[k]={t:text,at:Date.now()};const ks=Object.keys(c);if(ks.length>AIC_MAX)ks.sort((a,b)=>c[a].at-c[b].at).slice(0,ks.length-AIC_MAX).forEach(x=>delete c[x]);
+ for(let n=0;n<5;n++){try{localStorage.setItem(AIC,JSON.stringify(c));return}catch(e){const o=Object.keys(c).sort((a,b)=>c[a].at-c[b].at);o.slice(0,Math.ceil(o.length/4)).forEach(x=>delete c[x])}}}
 async function gemText(prompt,opts={}){
+ const k=opts.cache?aicKey(prompt,opts.json):null,hit=k&&aicLoad()[k];
+ if(hit){hit.at=Date.now();opts.onText?.({text:hit.t});return {text:hit.t,cached:true}}
  if(!navigator.onLine)throw {message:offMsg()};
- try{return await EchoGemini.stream(prompt,{model:S.set.gemModel,json:!!opts.json,onText:opts.onText})}
- catch(e){throw {message:e.message}}
+ try{const r=await EchoGemini.stream(prompt,{model:S.set.gemModel,json:!!opts.json,onText:opts.onText,signal:opts.signal});if(k&&r.text.trim())aicPut(k,r.text);return r}
+ catch(e){throw {message:e.message,aborted:e?.name==='AbortError'||opts.signal?.aborted}}
 }
-gemText.json=async prompt=>{
- const {text}=await gemText(prompt,{json:/\{/.test(prompt)&&!/JSON array/.test(prompt)});
+gemText.json=async(prompt,opts={})=>{
+ const {text}=await gemText(prompt,{...opts,json:/JSON/.test(prompt)});
  const s=text.replace(/^[\s\S]*?```(?:json)?\s*|```[\s\S]*$/g,'').trim();
  let v;try{v=JSON.parse(s)}catch(e){const m=s.match(/[\[{][\s\S]*[\]}]/);if(!m)throw {message:'Gemini didn’t answer in the expected format. Try again.'};v=JSON.parse(m[0])}
  // asked for an array but got {"translations": [...]}: unwrap it
@@ -935,6 +944,13 @@ function trButton(){
  b.disabled=!!p;b.textContent=p?`Translating… ${p.done} of ${p.total}`:'Translate all lines';
 }
 // Translates every line that needs it with Gemini. force: redo all lines.
+// translates a batch of lines; if Gemini returns a different number of lines, the batch is split and retried
+async function trBatch(part,l,native,depth=0){
+ const r=await sample.json(EchoPrompts.translateLines({LN:langName(l.lang),N:native,texts:part.map(c=>c.text)}));
+ if(Array.isArray(r)&&r.length===part.length&&r.every(x=>typeof x==='string'&&x.trim())){part.forEach((c,i)=>{c.tr=r[i].trim();c.trl=native});return}
+ if(part.length<2||depth>3)throw {message:'the translation came back out of step'};
+ const h=Math.ceil(part.length/2);await trBatch(part.slice(0,h),l,native,depth+1);await trBatch(part.slice(h),l,native,depth+1);
+}
 async function translateLesson(l,{force=false,quiet=false}={}){
  if(!l||trBusy.has(l.id)||!l.cues.length)return;
  if(!sample)return;
@@ -947,9 +963,7 @@ async function translateLesson(l,{force=false,quiet=false}={}){
   for(let s=0;s<todo.length;s+=N){
    if(!S.lessons.includes(l)||S.set.native!==native)break; // lesson deleted or language changed: stop
    const part=todo.slice(s,s+N);
-   const r=await sample.json(EchoPrompts.translateLines({LN:langName(l.lang),N:native,texts:part.map(c=>c.text)}));
-   if(!Array.isArray(r)||r.length!==part.length)throw {message:'the translation came back out of step'};
-   part.forEach((c,i)=>{c.tr=String(r[i]??'').trim();c.trl=native});
+   await trBatch(part,l,native);
    p.done+=part.length;save();
    if(l===L()){renderTx();trButton();const c=l.cues[idx];if(c)$('sTr').textContent=c.tr||''}
   }
@@ -991,7 +1005,7 @@ function askBox(host,{chips,placeholder,prompt}){
   const item=document.createElement('div');item.innerHTML=`<div class="q">${esc(q)}</div><div class="a md">Thinking…</div>`;qa.appendChild(item);
   const a=item.querySelector('.a');
   try{
-   const r=await sample(prompt(q,hist),{onText:({text})=>{a.innerHTML=md(text)}});
+   const r=await sample(prompt(q,hist),{cache:true,onText:({text})=>{a.innerHTML=md(text)}});
    a.innerHTML=md(r.text);hist.push({q,a:r.text.trim()});
   }catch(e){a.textContent=e?.message||'Gemini couldn’t answer.'}
   btn.disabled=false;
@@ -1002,6 +1016,7 @@ function askBox(host,{chips,placeholder,prompt}){
 }
 
 let curW=null;
+let lookupAC=null;
 async function lookup(w,i,k){
  const l=L(),c=l.cues[i];
  $('sLine').querySelectorAll('.w.sel').forEach(x=>x.classList.remove('sel'));
@@ -1015,7 +1030,8 @@ async function lookup(w,i,k){
  if(!navigator.onLine){$('wHead').textContent='You’re offline: meanings need the internet. You can still save the word with its sentence.';return}
  try{
   const LN=langName(l.lang),N=S.set.native;
-  const r=await sample.json(EchoPrompts.word({LN,N,word:w,text:c.text}));
+  lookupAC?.abort();lookupAC=new AbortController();
+  const r=await sample.json(EchoPrompts.word({LN,N,word:w,text:c.text}),{cache:true,signal:lookupAC.signal});
   if(curW!==o)return;
   for(const k of ['lemma','pos','meaning','form','partners','grammar','prepositions','parts'])o[k]=String(r?.[k]??'').trim();
   const lst=v=>(Array.isArray(v)?v:String(v||'').split(/[,;]/)).map(x=>String(x).trim()).filter(Boolean);
@@ -1045,7 +1061,7 @@ async function lookup(w,i,k){
   const info=()=>`Word: "${w}" (${[o.lemma,o.pos].filter(Boolean).join(', ')}), meaning here: ${o.meaning}.`;
   askBox($('wAsk'),{chips:[EchoPrompts.moreWordExamples,...(Array.isArray(r?.explore)?r.explore.map(String):[])],placeholder:'Ask about this word…',
    prompt:(q,h)=>EchoPrompts.wordQuestion({LN,N,text:c.text,info:info(),history:h,question:q})});
- }catch(e){if(curW===o)$('wHead').textContent=e?.message||'Couldn’t look it up.'}
+ }catch(e){if(curW===o&&!e?.aborted)$('wHead').textContent=e?.message||'Couldn’t look it up.'}
 }
 
 // scoring
