@@ -77,6 +77,15 @@ a.btnlink:hover{background:var(--bg)}
 .row{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:8px;padding:10px 12px;border-radius:12px;cursor:pointer}
 .row:hover{background:var(--soft)}
 .row.on{background:var(--act)}
+.row{position:relative}.row.bm{padding-right:30px}
+.row.bm::after{content:'';position:absolute;right:10px;top:10px;width:12px;height:16px;background:var(--hot);clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}
+#bBm[aria-pressed=true]{color:var(--hot)}#bBm[aria-pressed=true] svg{fill:currentColor}
+#bBm[aria-pressed=false] svg path{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+#bmList{display:grid;gap:16px}#bmList h3{font-size:17px;margin:0 0 6px}#bmList ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#bmList li{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--soft)}
+#bmList li>button:first-child{flex:1;display:grid;justify-items:start;text-align:left;gap:2px;min-height:0;padding:4px;border:0;background:none}
+#bmList li .hint{font-size:13.5px}#bmList li>button[data-rm]{flex:none;min-height:36px}
+.dsk{display:inline}
 .t{color:var(--mute);font-size:13px;padding-top:5px;font-variant-numeric:tabular-nums}
 .row.on .t{color:var(--hot);font-weight:700}
 .who{font-size:13px;color:var(--mute);font-weight:600}
@@ -185,6 +194,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
  .th .kind{display:none}
  .meta{padding:8px 10px}
  header button{min-height:40px;padding:0 10px}
+ .dsk{display:none}
  main{display:block;min-height:0}
  #stage{border-right:0;height:100%}
  video{max-height:28vh}
@@ -218,6 +228,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
  <h1><svg class="i" viewBox="0 0 24 24" style="width:30px;height:30px" aria-hidden="true"><circle cx="5" cy="12" r="2.6" fill="#ff5a3c"/><path d="M9.5 6.5a8 8 0 0 1 0 11" fill="none" stroke="#ff5a3c" stroke-width="2.2" stroke-linecap="round"/><path d="M13.5 3.5a12 12 0 0 1 0 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M17.5 1.5a15 15 0 0 1 0 21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity=".45"/></svg>Echo</h1>
  <button id="bLib" aria-haspopup="dialog" title="All lessons"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v6H4zm9 0h7v6h-7zM4 13h7v6H4zm9 0h7v6h-7z"/></svg><span id="libCur">Lessons</span></button>
  <button id="bImport" class="pri">New lesson</button>
+ <button id="bBms" aria-label="Bookmarks" title="Bookmarks"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg><span class="dsk">Bookmarks</span></button>
  <button id="bWords">Words <span id="wc">0</span></button>
  <button id="bSet" aria-label="Settings" title="Settings">Settings</button>
 </header>
@@ -281,6 +292,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
    <button id="bRe" aria-label="Replay line" title="Replay line (↑)"><svg class="i" viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
    <button id="play" aria-label="Play" title="Play / pause (Space)"><svg class="i" viewBox="0 0 24 24"><path id="playIc" d="M8 5v14l11-7z"/></svg></button>
    <button id="bNext" aria-label="Next line" title="Next line (→)"><svg class="i" viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+   <button id="bBm" aria-pressed="false" aria-label="Bookmark this line" title="Bookmark this line (B)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>
    <button id="bStudy" class="mob" aria-label="Open the explain panel">Explain</button>
   </div>
   <div class="grp">
@@ -332,6 +344,13 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
  </div>
 </div>
 
+<div class="modal" id="mBms" role="dialog" aria-modal="true" aria-labelledby="bmH">
+ <div class="card">
+  <div class="wh"><h2 id="bmH">Bookmarks</h2><button id="bmClose">Close</button></div>
+  <p class="hint" style="margin:0">Tap a line to go back to it. Bookmark the line you're on with the bookmark button in the control bar (or the B key).</p>
+  <div id="bmList"></div>
+ </div>
+</div>
 <div class="modal" id="mWords" role="dialog" aria-modal="true" aria-labelledby="wH">
  <div class="card">
   <div class="wh"><h2 id="wH">Saved words</h2><button id="wClose">Close</button></div>
@@ -462,7 +481,7 @@ function renderLib(){
   return `<li class="lc${cur?' cur':''}"><button class="lcopen" data-open="${esc(l.id)}" aria-label="Open ${esc(l.title)}${cur?' (now playing)':''}">
    <div class="th" style="--h:${hue(l.id)}"><div class="ph"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${esc(lc)}</div>${thumbUrls[l.id]?`<img src="${thumbUrls[l.id]}" alt="">`:''}
     ${cur?'<span class="now">Now playing</span>':''}${l.kind==='media'?`<span class="tag kind">${l.video?'Video':'Audio'}</span>`:''}${len?`<span class="tag dur">${clock(len)}</span>`:''}</div>
-   <div class="meta"><b>${esc(l.title)}</b><span class="hint">${esc(langName(l.lang))}${d?' · Added '+dfmt.format(d):' · Sample lesson'}</span>
+   <div class="meta"><b>${esc(l.title)}</b><span class="hint">${esc(langName(l.lang))}${d?' · Added '+dfmt.format(d):' · Sample lesson'}${(n=>n?` · ${n} bookmark${n>1?'s':''}`:'')(l.cues.filter(c=>c.bm).length)}</span>
     <div class="prog${p.job?' job':''}"><i style="width:${p.pct}%"></i></div><span class="hint">${esc(p.text)}</span></div></button>
    <button class="lcdel" data-del="${esc(l.id)}" aria-label="Delete ${esc(l.title)}" title="Delete this lesson"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7z"/></svg></button></li>`}).join('');
  loadThumbs(list);
@@ -506,7 +525,7 @@ function renderTx(){
  document.body.classList.toggle('hide',!!S.set.hide);
  if(!l){tx.innerHTML=`<div class="empty"><h2>Start a lesson</h2><p style="margin:0">Bring an episode, a video clip or any text in the language you’re learning. Echo splits it into lines you can loop, shadow and look up word by word.</p><div class="btns"><button class="pri" id="eImp">New lesson</button>${S.demoGone?'<button id="eDemo">Restore the sample lesson</button>':''}</div></div>`;return}
  if(!l.cues.length){tx.innerHTML=`<div class="empty"><h2>${l.job?'Working on the transcript':'No transcript yet'}</h2><p class="hint" style="margin:0">${l.job?'The lines appear here as soon as they’re ready. You can already play the audio.':'Use Transcribe above to make one with Gemini.'}</p></div>`;return}
- tx.innerHTML=l.cues.map((c,i)=>`<div class="row${i===idx?' on':''}" data-i="${i}"><div class="t">${l.kind==='media'?fmt(c.start):i+1}</div><div>${c.who?`<div class="who">${esc(c.who)}</div>`:''}<div class="s" lang="${esc(l.lang)}">${words(c.text,l.lang,l.kind==='media'?c:null)}</div></div></div>`).join('');
+ tx.innerHTML=l.cues.map((c,i)=>`<div class="row${i===idx?' on':''}${c.bm?' bm':''}" data-i="${i}"><div class="t">${l.kind==='media'?fmt(c.start):i+1}</div><div>${c.who?`<div class="who">${esc(c.who)}</div>`:''}<div class="s" lang="${esc(l.lang)}">${words(c.text,l.lang,l.kind==='media'?c:null)}</div></div></div>`).join('');
 }
 function total(){const l=L();if(!l||!l.cues.length)return 1;if(l.kind!=='media')return l.cues.length;const e=Math.max(...l.cues.map(c=>c.end||0),1);return isFinite(media.duration)&&media.duration>0?Math.max(media.duration,e):e}
 function drawTL(){
@@ -531,7 +550,7 @@ function setIdx(i){
  const ch=i!==idx;idx=i;
  $('tx').querySelectorAll('.row').forEach((r,j)=>{r.classList.toggle('on',j===i);if(j!==i)r.classList.remove('peek')});
  $('segs').querySelectorAll('.seg').forEach((s,j)=>s.classList.toggle('on',j===i));
- if(ch){delete $('fTr').dataset.peek;l.pos=i;l.played=true;save();renderStudy();follow()}
+ if(ch){delete $('fTr').dataset.peek;l.pos=i;l.played=true;save();syncBm();renderStudy();follow()}
  updTime();
 }
 // the current line's translation, shown in the control panel
@@ -657,7 +676,7 @@ async function openLesson(){
  const l=L();idx=l?Math.min(l.pos||0,Math.max(0,l.cues.length-1)):0;
  vel.removeAttribute('src');vel.load();if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=null;
  syncVid();$('reattach').hidden=true;
- populateSel();renderTx();drawTL();renderStudy();syncToggles();updTime();renderLbar();
+ populateSel();renderTx();drawTL();renderStudy();syncToggles();updTime();renderLbar();syncBm();
  requestAnimationFrame(follow);
  autoTranslate(l);
  if(l?.kind==='media'){
@@ -700,7 +719,8 @@ function renderLbar(){
 function applyJob(l,r){
  const cur=l===L(),wasLive=!!l.job?.live;
  if(r?.lang&&(!l.lang||l.lang==='auto'))l.lang=normLang(r.lang);
- if(r?.cues){l.cues=joinCues(r.cues);l.capt='gemini';if(!wasLive)l.pos=0}
+ if(r?.cues){const marks=l.cues.filter(c=>c.bm&&typeof c.start==='number').map(c=>[c.start,c.bmAt]);l.cues=joinCues(r.cues);
+  for(const [t,at] of marks){const n=l.cues.find(c=>t>=c.start-0.3&&t<c.end)||l.cues.reduce((a,c)=>Math.abs(c.start-t)<Math.abs(a.start-t)?c:a,l.cues[0]);if(n){n.bm=true;n.bmAt=at}}l.capt='gemini';if(!wasLive)l.pos=0}
  delete l.job;save();
  populateSel();
  if(cur){if(!wasLive)idx=0;idx=Math.max(0,Math.min(idx,l.cues.length-1));renderTx();drawTL();renderStudy();renderLbar()}
@@ -1089,6 +1109,27 @@ function renderWords(){
  $('wlist').innerHTML=list.length?list.map(v=>`<li><div><b lang="${esc(v.lang)}">${esc(v.word)}</b>${v.lemma&&v.lemma.toLowerCase()!==v.word.toLowerCase()?` <span class="hint">(${esc(v.lemma)})</span>`:''} <span class="hint">${esc([v.pos,langName(v.lang)].filter(Boolean).join(' · '))}</span>${v.meaning?`<div>${esc(v.meaning)}</div>`:''}<div class="ctx" lang="${esc(v.lang)}">${esc(v.sentence)}</div></div><button data-del="${esc(v.id)}">Remove</button></li>`).join(''):`<li class="hint">${S.vocab.length?'No words match.':'No saved words yet. Tap any word in a transcript to look it up and save it.'}</li>`;
 }
 $('bWords').onclick=()=>{renderWords();$('mWords').classList.add('open');$('wq').focus()};
+// ---- bookmarks ----
+function syncBm(){const c=L()?.cues[idx];const on=!!c?.bm;$('bBm').setAttribute('aria-pressed',String(on));$('bBm').disabled=!c;$('bBm').setAttribute('aria-label',on?'Remove the bookmark from this line':'Bookmark this line')}
+function toggleBm(){
+ const l=L(),c=l?.cues[idx];if(!c)return;
+ if(c.bm){delete c.bm;delete c.bmAt}else{c.bm=true;c.bmAt=Date.now()}
+ save();syncBm();$('tx').querySelector(`.row[data-i="${idx}"]`)?.classList.toggle('bm',!!c.bm);
+ toast(c.bm?'Line bookmarked.':'Bookmark removed.');
+}
+function renderBms(){
+ const groups=S.lessons.map(l=>({l,items:l.cues.map((c,i)=>({c,i})).filter(x=>x.c.bm)})).filter(g=>g.items.length);
+ $('bmList').innerHTML=groups.length?groups.map(({l,items})=>`<section><h3>${esc(l.title)}</h3><ul>${items.map(({c,i})=>`<li><button data-go="${esc(l.id)}" data-i="${i}"><span lang="${esc(l.lang)}">${esc(c.text)}</span>${c.tr?`<span class="hint">${esc(c.tr)}</span>`:''}<span class="hint">${l.kind==='media'&&typeof c.start==='number'?fmt(c.start):'Line '+(i+1)}</span></button><button data-rm="${esc(l.id)}" data-i="${i}" aria-label="Remove bookmark">Remove</button></li>`).join('')}</ul></section>`).join(''):'<p class="hint">No bookmarks yet.</p>';
+}
+$('bBm').onclick=toggleBm;
+$('bBms').onclick=()=>{renderBms();$('mBms').classList.add('open');$('bmClose').focus()};
+$('bmClose').onclick=()=>$('mBms').classList.remove('open');
+$('bmList').onclick=async e=>{
+ const g=e.target.closest('[data-go]'),r=e.target.closest('[data-rm]');
+ if(r){const l=S.lessons.find(x=>x.id===r.dataset.rm),c=l?.cues[+r.dataset.i];if(c){delete c.bm;delete c.bmAt;save();renderBms();if(l===L()){renderTx();syncBm()}}return}
+ if(g){const l=S.lessons.find(x=>x.id===g.dataset.go),i=+g.dataset.i;if(!l)return;$('mBms').classList.remove('open');
+  if(l!==L()){l.pos=i;S.cur=l.id;save();await openLesson()}else go(i)}
+};
 $('wClose').onclick=()=>$('mWords').classList.remove('open');
 $('wq').oninput=renderWords;
 $('wlist').onclick=e=>{const id=e.target.closest('[data-del]')?.dataset.del;if(!id)return;S.vocab=S.vocab.filter(v=>v.id!==id);save();syncToggles();renderWords();renderTx();renderStudy()};
@@ -1153,7 +1194,7 @@ addEventListener('keydown',e=>{
  else if(k==='ArrowLeft'){e.preventDefault();go(idx-1,playing)}
  else if(k==='ArrowRight'){e.preventDefault();go(idx+1,playing)}
  else if(k==='ArrowUp'){e.preventDefault();go(idx,true)}
- else if(k==='l')tog('loop');else if(k==='a')tog('auto');else if(k==='h')tog('hide');else if(k==='t')tog('showTr');else if(k==='v'&&vidOn())tog('showVid');
+ else if(k==='l')tog('loop');else if(k==='a')tog('auto');else if(k==='h')tog('hide');else if(k==='t')tog('showTr');else if(k==='v'&&vidOn())tog('showVid');else if(k==='b')toggleBm();
 });
 
 // boot
