@@ -425,7 +425,8 @@ let sample=null,dict=null; // sample: Gemini, once a key is set; dict: the brows
 
 // player state
 const vel=$('media');
-let media=vel; // the player: the <video> element
+const ael=new Audio();ael.preload='auto'; // plays a video lesson's sound while the screen is off
+let media=vel; // the player: the <video> element, or ael while the page is hidden
 let idx=0,playing=false,guard=-1,tok=0,pendNext=false,blobUrl=null;
 
 
@@ -573,7 +574,7 @@ function syncToggles(){
  $('rate').value=String(S.set.rate);
  $('wc').textContent=S.vocab.length;
 }
-function setPlayIcon(){$('playIc').setAttribute('d',playing?'M6 5h4v14H6zM14 5h4v14h-4z':'M8 5v14l11-7z');$('play').setAttribute('aria-label',playing?'Pause':'Play')}
+function setPlayIcon(){if('mediaSession' in navigator)navigator.mediaSession.playbackState=playing?'playing':'paused';$('playIc').setAttribute('d',playing?'M6 5h4v14H6zM14 5h4v14h-4z':'M8 5v14l11-7z');$('play').setAttribute('aria-label',playing?'Pause':'Play')}
 
 // study panel
 function renderStudy(){
@@ -652,6 +653,8 @@ function markWord(){
  if(el)row.querySelectorAll(`.w[data-t="${key}"]`).forEach(w=>w.classList.add('spk'));
  spk={key,row};
 }
+let raf=0;
+const nextTick=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)};
 function tick(){
  const l=L();if(!playing||!l||l.kind!=='media'){markWord();return}
  {
@@ -665,20 +668,40 @@ function tick(){
   }
   if(!S.set.loop){const j=c.findIndex(x=>t>=x.start&&t<x.end);if(j>=0&&j!==idx)setIdx(j)}
  }
- updHead();markWord();requestAnimationFrame(tick);
+ updHead();markWord();nextTick();
 }
 let lastT=null;
 function bindEv(t){
- t.addEventListener('play',()=>{if(t!==media)return;if(trSpeaking){tok++;try{speechSynthesis.cancel()}catch(e){}}lastT=null;playing=true;setPlayIcon();requestAnimationFrame(tick)});
- t.addEventListener('pause',()=>{if(t!==media)return;playing=false;setPlayIcon();updHead()});
+ t.addEventListener('play',()=>{if(t!==media)return;if(trSpeaking){tok++;try{speechSynthesis.cancel()}catch(e){}}lastT=null;playing=true;setPlayIcon();nextTick()});
+ // no screen redraws while the page is hidden: follow the lines from the player's own clock instead
+ t.addEventListener('timeupdate',()=>{if(t===media&&document.hidden&&playing&&!t.paused)tick()});
+ t.addEventListener('pause',()=>{if(t!==media)return;if(t===vel&&document.hidden&&playing&&!vel.ended&&hasPicture()){toAudio();return}playing=false;setPlayIcon();updHead()});
  t.addEventListener('ended',()=>{if(t!==media)return;playing=false;setPlayIcon()});
  t.addEventListener('seeked',()=>{if(t===media)updHead()});
 }
-bindEv(vel);
+bindEv(vel);bindEv(ael);
+// Phones pause a video when the screen goes off or the app is left, but not plain audio. So a video
+// lesson's sound moves to the audio player while the page is hidden, and back when it is shown again.
+const hasPicture=()=>!!(L()?.video||vel.videoWidth);
+function toAudio(){
+ if(media===ael||!blobUrl||L()?.kind!=='media'||!hasPicture())return;
+ const was=playing&&!vel.ended;if(ael.src!==blobUrl)ael.src=blobUrl;
+ ael.currentTime=vel.currentTime;ael.playbackRate=S.set.rate;ael.volume=vel.volume;ael.muted=vel.muted;
+ media=ael;vel.pause();
+ if(was)ael.play().catch(()=>{if(media===ael&&ael.paused){playing=false;setPlayIcon()}});
+}
+function toVideo(){
+ if(media!==ael)return;
+ const was=playing&&!ael.ended;vel.currentTime=ael.currentTime;vel.playbackRate=S.set.rate;
+ media=vel;ael.pause();
+ if(was)vel.play().catch(()=>{playing=false;setPlayIcon()});
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)toAudio();else{toVideo();follow();updHead()}});
 
 async function openLesson(){
  stopAll();
  const l=L();idx=l?Math.min(l.pos||0,Math.max(0,l.cues.length-1)):0;
+ media=vel;ael.pause();ael.removeAttribute('src');
  vel.removeAttribute('src');vel.load();if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=null;
  syncVid();$('reattach').hidden=true;
  populateSel();renderTx();drawTL();renderStudy();syncToggles();updTime();renderLbar();syncBm();msMeta();
@@ -695,6 +718,7 @@ async function openLesson(){
 }
 function attach(b,l){
  if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=URL.createObjectURL(b);vel.src=blobUrl;vel.playbackRate=S.set.rate;
+ if(l.video)ael.src=blobUrl;
  vel.addEventListener('loadedmetadata',()=>{if(l.cues[idx])vel.currentTime=l.cues[idx].start+0.001;drawTL();if(isFinite(vel.duration)&&vel.duration>0&&Math.round(vel.duration)!==l.duration){l.duration=Math.round(vel.duration);save()}},{once:true});
 }
 
