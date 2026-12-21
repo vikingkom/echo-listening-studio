@@ -18,6 +18,8 @@ On Android, once Echo is installed, it appears in the **Share** menu of other ap
 
 **Headphone and lock-screen buttons:** while a lesson plays, the lock-screen player, Bluetooth remotes and headphone buttons control Echo. In Settings you choose what Next track and Previous track do, each with its own N: go back N lines and replay (Next track default, N = 2), hear the translation of the last N lines and then replay them (Previous track default, N = 2), go back N seconds, bookmark the current line, or next / previous line.
 
+**Screen off:** lessons with an audio or video file keep playing when the screen goes off or you switch apps; for a video, the sound carries on without the picture. Loop line, Auto-pause and line tracking keep working. (The sample lesson is read by the browser voice, which phones may stop.)
+
 ## What it does
 
 - **Lessons:** add an audio or video file. It stays on the device and plays offline. Gemini gets a copy to transcribe, which Echo deletes from Gemini afterwards.
