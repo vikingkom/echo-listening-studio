@@ -1,12 +1,14 @@
 # Echo listening studio
 
-A listening and shadowing app for language learners. It plays a lesson line by line, with loop, auto-pause, speed and hidden-text modes, and keeps a list of saved words. Google's Gemini transcribes the lessons and provides translations, explanations and word meanings.
+A listening and shadowing app for language learners. It plays a lesson line by line, with loop, auto-pause, speed and hidden-text modes, and keeps a list of saved words. Google's Gemini provides translations, explanations and word meanings, and transcribes the lessons; Whisper on Groq can do the transcribing instead.
 
-Everything runs in the browser. There is no server of its own: the page calls Gemini directly with your API key.
+Everything runs in the browser. There is no server of its own: the page calls Gemini (and Groq, if you use it) directly with your API keys.
 
 ## Use it
 
 Open **<https://vikingkom.github.io/echo-listening-studio/>**, then **Settings → Gemini API key**. Get a key at [aistudio.google.com](https://aistudio.google.com) (Get API key). A key from a project without billing uses the free tier. Echo checks the key with Google, then keeps it in that browser only. Add it once on each device.
+
+**Groq (optional):** to transcribe with Whisper on Groq, add a key from [console.groq.com](https://console.groq.com) in Settings. Adding the first key switches transcription to Whisper Turbo; you can switch back under **AI models**.
 
 On a phone, use **Add to Home Screen** (iPhone: Share › Add to Home Screen; Android: ⋮ › Install app) to get a full-screen app with its own icon.
 
@@ -22,12 +24,14 @@ On Android, once Echo is installed, it appears in the **Share** menu of other ap
 
 ## What it does
 
-- **Lessons:** add an audio or video file. It stays on the device and plays offline. Gemini gets a copy to transcribe, which Echo deletes from Gemini afterwards.
-- **When a lesson is created:** Gemini transcribes it, then every line is translated into your "Explain in" language. Both are kept on the device. With **Translation** on, the current line shows its translation.
+- **Lessons:** add an audio or video file. It stays on the device and plays offline. Gemini gets a copy to transcribe, which Echo deletes from Gemini afterwards; with Groq chosen, Groq gets the audio instead.
+- **When a lesson is created:** it is transcribed, then every line is translated into your "Explain in" language. Both are kept on the device. With **Translation** on, the current line shows its translation.
 - **Tap a word** for its meaning in that sentence, and save it to **Words** (Copy all pastes into a spreadsheet or flashcard app).
 - **Explain panel:** tap a word for its meaning; Translate, Explain (grammar, idioms), Edit line, a speech-scoring drill (where the browser has speech recognition, such as Chrome or Safari) and a writing drill. On a phone it opens with **Explain**, or by tapping a word. Line times and the timeline bar can each be turned on in Settings.
 - **Settings:**
-  - **Model:** Gemini Flash-Lite (fast, the default) or Flash (more careful, slower). Transcription uses Gemini's transcription model, or Flash when that isn't available.
+  - **AI models:** one choice per job, changeable at any time.
+    - Transcription: Gemini Transcribe (the default; Flash when that isn't available), Whisper Turbo on Groq, or Whisper Large on Groq.
+    - Translation, Word lookup, and Explanations and questions: Gemini Flash-Lite (fast, the default) or Flash (more careful, slower).
 
 ## Offline
 
@@ -38,7 +42,8 @@ Lessons, saved words and the key are stored in this browser (localStorage and In
 ## Limits
 
 - **Transcriptions run in the page:** keep it open until a transcription finishes. One cut short by closing the page shows "Tap Transcribe to start again".
-- **Lines arrive at the end:** a file's lines appear all together when Gemini finishes.
+- **Lines arrive at the end:** with Gemini, a file's lines appear all together when it finishes. With Groq, long files are sent in 10-minute parts and lines appear part by part.
+- **Long files with Groq:** Groq's free tier takes files up to 25 MB. Echo cuts longer MP3s directly. Other formats are converted on the device first, which needs a lot of memory and can fail on a phone for long videos.
 - **Free tier:** Gemini's free tier limits requests per minute and per day, so long episodes can hit the limit. Echo shows Gemini's message when that happens.
 - **Uploading large files:** if a browser isn't allowed to upload a file to Gemini the usual way, Echo falls back to sending files under 14 MB inside the request.
 
@@ -63,6 +68,7 @@ git push origin main; git push origin "$(git subtree split --prefix public main)
 - `public/index.html`: the app (player, lessons, study panel, Settings).
 - `public/prompts.js`: every prompt Echo sends to Gemini (transcription, translation, line and word explanations, follow-up questions).
 - `public/gemini.js`: the Gemini calls (streamed answers, file upload, transcription).
+- `public/groq.js`: transcription with Whisper on Groq, including cutting long files.
 - `public/sw.js`: the service worker that keeps the app available offline.
 - `public/manifest.webmanifest` and the icons: for installing it on a phone.
 - `serve.js`: a small file server for trying it locally.

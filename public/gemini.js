@@ -245,6 +245,7 @@
       return { ...r, lang: r.lang || lang, engine: 'gemini' };
     } finally { G.remove(f); }
   };
+  G.tokensToCues = tokensToCues;
   G._test = { tokensToCues, words, secs };
   g.EchoGemini = G;
 })(typeof window !== 'undefined' ? window : globalThis);
