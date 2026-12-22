@@ -250,7 +250,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
   <div id="sTr"></div>
   <div id="word" class="panel" hidden></div>
   <div class="btns" id="aiBtns"><button id="bEx" class="pri">Explain this line</button></div>
-  <p class="hint" id="aiHint" hidden>Translations, explanations and word meanings use Gemini. <button class="linkish" id="bKeyHint">Add your Gemini API key</button> in Settings.</p>
+  <p class="hint" id="aiHint" hidden>Translations, explanations and word meanings need an AI service. <button class="linkish" id="bKeyHint">Add a Gemini or Groq key</button> in Settings.</p>
   <div id="sEx" class="panel" hidden></div>
   <details id="more">
   <summary>More <span class="hint">practice, retranslate, edit</span></summary>
@@ -333,18 +333,19 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
 <div class="modal" id="mGemini" role="dialog" aria-modal="true" aria-labelledby="gkH">
  <div class="card">
   <div class="wh"><h2 id="gkH">Settings</h2><button id="gkCancel">Close</button></div>
-  <p class="hint" style="margin:0">Echo uses Google’s Gemini for translations, explanations, word meanings and, unless you choose Groq below, transcribing. Get a key at aistudio.google.com (Get API key); a key from a project without billing uses the free tier. The key is checked with Google, then kept in this browser only and sent nowhere but Google.</p>
+  <p class="hint" style="margin:0">Echo uses Google’s Gemini for translations, explanations, word meanings and transcribing, unless you choose Groq for a job below. Get a key at aistudio.google.com (Get API key); a key from a project without billing uses the free tier. The key is checked with Google, then kept in this browser only and sent nowhere but Google.</p>
   <p id="gkState" style="margin:0"></p>
   <label>Gemini API key<input id="gkKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key"></label>
   <p id="gkMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
   <div class="btns"><button id="gkSave" class="pri">Check and save key</button><button id="gkRemove" hidden>Remove key</button></div>
   <h3 style="margin-top:8px">Groq (optional)</h3>
-  <p class="hint" style="margin:0">Groq runs Whisper, a cheaper way to transcribe. When you use it, Groq gets a copy of the audio. Get a key at console.groq.com (API Keys). It is kept in this browser only and sent nowhere but Groq.</p>
+  <p class="hint" style="margin:0">Groq runs Whisper for transcribing, and other models for translations, word meanings and explanations. Each job you give it sends that audio or text to Groq. Get a key at console.groq.com (API Keys). It is kept in this browser only and sent nowhere but Groq.</p>
   <p id="gqState" style="margin:0"></p>
   <label>Groq API key<input id="gqKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key"></label>
   <p id="gqMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
   <div class="btns"><button id="gqSave" class="pri">Check and save key</button><button id="gqRemove" hidden>Remove key</button></div>
   <h3 style="margin-top:8px">AI models</h3>
+  <p class="hint" style="margin:0">Choose a model for each job. Groq’s free plan allows few requests a day for each model.</p>
   <label>Transcription<select id="mdTx"></select></label>
   <label>Translation<select id="mdTr"></select></label>
   <label>Word lookup<select id="mdWord"></select></label>
@@ -445,7 +446,7 @@ const vel=$('media');
 const ael=document.createElement('audio');ael.preload='auto';document.body.appendChild(ael);vel.muted=true;
 const media=ael; // the player
 // ---- playback log: what happened to the sound, for the report in Settings (stays on this device) ----
-const APP_V='16',PLK='echo.playlog';
+const APP_V='17',PLK='echo.playlog';
 let plog=[];try{plog=JSON.parse(localStorage.getItem(PLK))||[]}catch(e){}
 function pl(what){plog.push([Date.now(),what,document.hidden?'hidden':'visible',+(media.currentTime||0).toFixed(1),media.paused?'paused':'playing']);if(plog.length>120)plog=plog.slice(-120);try{localStorage.setItem(PLK,JSON.stringify(plog))}catch(e){}}
 // iPhone: tells the system this is media playback, which may carry on in the background
@@ -776,7 +777,7 @@ function renderLbar(){
  }else{
   const capt={gemini:'transcribed with Gemini','groq-turbo':'transcribed with Whisper Turbo on Groq',groq:'transcribed with Whisper Large on Groq',file:'your subtitles',manual:'captions from the uploader',auto:'YouTube’s automatic captions',whisper:'transcribed with Whisper',parakeet:'transcribed with Parakeet'}[l.capt]||(l.cues.length?'':'no transcript yet');
   const src='On this device, plays offline';
-  h=`<div class="grow">${j?.state==='error'?`<b style="color:var(--bad)">${esc(j.error)}</b><br>`:''}<span class="hint">${esc(src)}${capt?' · '+esc(capt):''}</span>${!canTx()&&!l.cues.length?'<br><span class="hint">Add your Gemini API key in Settings to transcribe it.</span>':''}</div>`;
+  h=`<div class="grow">${j?.state==='error'?`<b style="color:var(--bad)">${esc(j.error)}</b><br>`:''}<span class="hint">${esc(src)}${capt?' · '+esc(capt):''}</span>${!canTx()&&!l.cues.length?'<br><span class="hint">Add a Gemini or Groq key in Settings to transcribe it.</span>':''}</div>`;
   if(navigator.onLine&&canTx())h+=`<button data-a="tx">${l.cues.length?'Re-transcribe':'Transcribe'}</button>`;
  }
  b.innerHTML=h;b.hidden=false;
@@ -844,19 +845,37 @@ EchoGroq.key=localStorage.getItem(GQ)||'';
 // ---- which model does which job: to offer another model, add it to a list here ----
 const TEXT_MODELS=[['gemini-flash-lite-latest','Gemini Flash-Lite (fast, cheapest)'],['gemini-flash-latest','Gemini Flash (more careful, slower)']];
 const TX_MODELS=[['gemini','Gemini Transcribe'],['groq:whisper-large-v3-turbo','Whisper Turbo on Groq (cheapest)'],['groq:whisper-large-v3','Whisper Large on Groq (more careful)']];
-const JOBS={tx:['mdTx',TX_MODELS],tr:['mdTr',TEXT_MODELS],word:['mdWord',TEXT_MODELS],explain:['mdExplain',TEXT_MODELS]};
+const GROQ_TEXT=[['groq:openai/gpt-oss-120b','GPT-OSS 120B on Groq'],['groq:openai/gpt-oss-20b','GPT-OSS 20B on Groq (fastest, cheapest)'],['groq:qwen/qwen3.8-27b','Qwen 3.8 27B on Groq (preview)']];
+const JOBS={tx:'mdTx',tr:'mdTr',word:'mdWord',explain:'mdExplain'};
+// every choice for a job. Groq's text models: the ones named above, then any others this account has (S.set.groqModels, read from Groq)
+function modelsFor(job){
+ if(job==='tx')return TX_MODELS;
+ const own=S.set.groqModels,known=GROQ_TEXT.filter(m=>!own||own.includes(m[0].slice(5)));
+ return[...TEXT_MODELS,...known,...(own||[]).filter(id=>!GROQ_TEXT.some(m=>m[0]==='groq:'+id)).map(id=>['groq:'+id,id+' on Groq'])];
+}
 // before this there was one text model for everything (gemModel): it carries over to each text job
 S.set.models=Object.assign({tx:'gemini',tr:S.set.gemModel,word:S.set.gemModel,explain:S.set.gemModel},S.set.models||{});
-for(const k in JOBS)if(!JOBS[k][1].some(m=>m[0]===S.set.models[k]))S.set.models[k]=JOBS[k][1][0][0];
-const onGroq=()=>S.set.models.tx.startsWith('groq:')&&!!EchoGroq.key;
-const canTx=()=>onGroq()||hasKey(); // Groq chosen but its key is gone: Gemini transcribes
-function syncModels(){
- for(const k in JOBS){const [id,ms]=JOBS[k];$(id).innerHTML=ms.map(([v,n])=>`<option value="${v}"${v.startsWith('groq:')&&!EchoGroq.key?' disabled':''}>${n}${v.startsWith('groq:')&&!EchoGroq.key?': add a Groq key first':''}</option>`).join('');
-  $(id).value=k==='tx'&&!onGroq()?'gemini':S.set.models[k]}
+const isGroq=m=>String(m).startsWith('groq:');
+// the model a job really uses: the chosen one, or the other service's first when the chosen one is gone or has no key
+function modelOf(job){
+ const ms=modelsFor(job),ok=m=>isGroq(m)?!!EchoGroq.key:hasKey(),c=S.set.models[job];
+ if(ms.some(m=>m[0]===c)&&ok(c))return c;
+ return(ms.find(m=>ok(m[0]))||ms[0])[0];
 }
-for(const k in JOBS)$(JOBS[k][0]).onchange=e=>{S.set.models[k]=e.target.value;save();renderLbar()};
+const onGroq=()=>isGroq(modelOf('tx'));
+const canTx=()=>hasKey()||!!EchoGroq.key;
+function syncModels(){
+ for(const k in JOBS){
+  $(JOBS[k]).innerHTML=modelsFor(k).map(([v,n])=>{const no=isGroq(v)?!EchoGroq.key&&'Groq':!hasKey()&&'Gemini';return`<option value="${esc(v)}"${no?' disabled':''}>${esc(n)}${no?`: add a ${no} key first`:''}</option>`}).join('');
+  $(JOBS[k]).value=modelOf(k)}
+}
+async function loadGroqModels(){
+ if(!EchoGroq.key||!navigator.onLine)return;
+ try{const ids=await EchoGroq.textModels();if(!ids.length||JSON.stringify(ids)===JSON.stringify(S.set.groqModels))return;S.set.groqModels=ids;save();if(!Object.values(JOBS).includes(document.activeElement?.id))syncModels()}catch(e){} // keep the last list
+}
+for(const k in JOBS)$(JOBS[k]).onchange=e=>{S.set.models[k]=e.target.value;save();renderLbar()};
 const offMsg=()=>'You’re offline. This needs the internet.';
-// Answers Gemini already gave are kept on this device (word lookups and questions), so asking the same
+// Answers already given are kept on this device (word lookups and questions), so asking the same
 // thing again costs no request, is instant and works offline. Keyed by model + the exact prompt.
 const AIC='echo.aicache',AIC_MAX=300;
 let aic=null;const aicLoad=()=>{if(!aic){try{aic=JSON.parse(localStorage.getItem(AIC))||{}}catch(e){aic={}}}return aic};
@@ -864,25 +883,25 @@ const aicKey=(prompt,json,model)=>{let h=2166136261;const t=model+'|'+(json?1:0)
 function aicPut(k,text){const c=aicLoad();c[k]={t:text,at:Date.now()};const ks=Object.keys(c);if(ks.length>AIC_MAX)ks.sort((a,b)=>c[a].at-c[b].at).slice(0,ks.length-AIC_MAX).forEach(x=>delete c[x]);
  for(let n=0;n<5;n++){try{localStorage.setItem(AIC,JSON.stringify(c));return}catch(e){const o=Object.keys(c).sort((a,b)=>c[a].at-c[b].at);o.slice(0,Math.ceil(o.length/4)).forEach(x=>delete c[x])}}}
 async function gemText(prompt,opts={}){
- const model=S.set.models[opts.job||'explain'],k=opts.cache?aicKey(prompt,opts.json,model):null,hit=k&&aicLoad()[k];
+ const model=modelOf(opts.job||'explain'),k=opts.cache?aicKey(prompt,opts.json,model):null,hit=k&&aicLoad()[k];
  if(hit){hit.at=Date.now();opts.onText?.({text:hit.t});return {text:hit.t,cached:true}}
  if(!navigator.onLine)throw {message:offMsg()};
- try{const r=await EchoGemini.stream(prompt,{model,json:!!opts.json,onText:opts.onText,signal:opts.signal});if(k&&r.text.trim())aicPut(k,r.text);return r}
+ try{const o={json:!!opts.json,onText:opts.onText,signal:opts.signal},r=isGroq(model)?await EchoGroq.stream(prompt,{...o,model:model.slice(5),maxWait:opts.maxWait}):await EchoGemini.stream(prompt,{...o,model});if(k&&r.text.trim())aicPut(k,r.text);return r}
  catch(e){throw {message:e.message,aborted:e?.name==='AbortError'||opts.signal?.aborted}}
 }
 gemText.json=async(prompt,opts={})=>{
  const {text}=await gemText(prompt,{...opts,json:/JSON/.test(prompt)});
  const s=text.replace(/^[\s\S]*?```(?:json)?\s*|```[\s\S]*$/g,'').trim();
- let v;try{v=JSON.parse(s)}catch(e){const m=s.match(/[\[{][\s\S]*[\]}]/);if(!m)throw {message:'Gemini didn’t answer in the expected format. Try again.'};v=JSON.parse(m[0])}
+ let v;try{v=JSON.parse(s)}catch(e){const m=s.match(/[\[{][\s\S]*[\]}]/);if(!m)throw {message:'The answer didn’t come in the expected format. Try again.'};try{v=JSON.parse(m[0])}catch(e){throw {message:'The answer didn’t come in the expected format. Try again.'}}}
  // asked for an array but got {"translations": [...]}: unwrap it
  if(/JSON array/.test(prompt)&&!Array.isArray(v)&&v&&typeof v==='object'){const a=Object.values(v).find(Array.isArray);if(a)v=a}
  return v;
 };
-const aiErr=e=>toast(e?.message||'Gemini couldn’t answer.');
+const aiErr=e=>toast(e?.message||'No answer came back. Try again.');
 function pickAI(){
- sample=hasKey()?gemText:null;
+ sample=hasKey()||EchoGroq.key?gemText:null;
  syncModels();
- $('gkBar').hidden=hasKey();
+ $('gkBar').hidden=!!sample;
  renderStudy();renderLbar();fillLangs();autoTranslate();
 }
 $('more').open=!!S.set.moreOpen;
@@ -947,7 +966,7 @@ function openSettings(){
  $('gkState').innerHTML=hasKey()?'<span class="dev">✓ A Gemini key is saved in this browser.</span> Paste a new one to replace it.':'<b>No Gemini key yet.</b>';
  $('gqMsg').hidden=true;$('gqKey').value='';$('gqRemove').hidden=!EchoGroq.key;syncModels();
  $('gqState').innerHTML=EchoGroq.key?'<span class="dev">✓ A Groq key is saved in this browser.</span> Paste a new one to replace it.':'<b>No Groq key yet.</b>';
- $('mGemini').classList.add('open');if(!hasKey())$('gkKey').focus();
+ $('mGemini').classList.add('open');if(!sample)$('gkKey').focus();loadGroqModels();
 }
 async function saveGeminiKey(key){
  const b=$('gkSave');b.disabled=true;$('gkMsg').hidden=true;
@@ -968,9 +987,9 @@ async function saveGroqKey(key){
   if(key)await EchoGroq.check(key);
   if(key)localStorage.setItem(GQ,key);else localStorage.removeItem(GQ);
   EchoGroq.key=key;
-  if(!key)S.set.models.tx='gemini';else if(!had)S.set.models.tx='groq:whisper-large-v3-turbo'; // a first key is there to be used
+  if(!key){S.set.models.tx='gemini';delete S.set.groqModels}else if(!had)S.set.models.tx='groq:whisper-large-v3-turbo'; // a first key is there to be used
   save();pickAI();openSettings();
-  toast(!key?'Groq key removed. Gemini transcribes again.':had?'Groq key replaced.':'Groq is set up: new transcriptions use Whisper Turbo. You can change that under AI models.');
+  toast(!key?(hasKey()?'Groq key removed. Gemini does every job again.':'Groq key removed from this browser.'):had?'Groq key replaced.':'Groq is set up: new transcriptions use Whisper Turbo. You can change that under AI models.');
  }catch(e){$('gqMsg').textContent=e.message;$('gqMsg').hidden=false}
  b.disabled=false;
 }
@@ -1027,7 +1046,7 @@ async function explainLine(){
   const r=await sample(EchoPrompts.explainLine({LN,N,text:c.text,who:c.who}),{onText:({text})=>{if(l.cues[idx]===c){box.innerHTML='<div class="md">'+md(splitQ(text).text)+'</div>'}}});
   const sp=splitQ(r.text.trim());c.ex=sp.text;c.exQ=sp.qs.slice(0,4);save();if(l.cues[idx]===c)renderEx(c);
  }catch(e){
-  if(l.cues[idx]===c)renderEx(c,e?.message||'Gemini couldn’t answer.');
+  if(l.cues[idx]===c)renderEx(c,e?.message||'No answer came back. Try again.');
  }
  b.disabled=false;
 }
@@ -1043,7 +1062,7 @@ function trButton(){
 // Translates every line that needs it with Gemini. force: redo all lines.
 // translates a batch of lines; if Gemini returns a different number of lines, the batch is split and retried
 async function trBatch(part,l,native,depth=0){
- const r=await sample.json(EchoPrompts.translateLines({LN:langName(l.lang),N:native,texts:part.map(c=>c.text)}),{job:'tr'});
+ const r=await sample.json(EchoPrompts.translateLines({LN:langName(l.lang),N:native,texts:part.map(c=>c.text)}),{job:'tr',maxWait:65});
  if(Array.isArray(r)&&r.length===part.length&&r.every(x=>typeof x==='string'&&x.trim())){part.forEach((c,i)=>{c.tr=r[i].trim();c.trl=native});return}
  if(part.length<2||depth>3)throw {message:'the translation came back out of step'};
  const h=Math.ceil(part.length/2);await trBatch(part.slice(0,h),l,native,depth+1);await trBatch(part.slice(h),l,native,depth+1);
@@ -1096,7 +1115,7 @@ function askBox(host,{chips,placeholder,prompt}){
  const setChips=list=>{ch.innerHTML='';for(const q of (list||[]).filter(Boolean).slice(0,4)){const b=document.createElement('button');b.textContent=q;b.onclick=()=>ask(q);ch.appendChild(b)}};
  async function ask(q){
   q=String(q||'').trim();if(!q||btn.disabled)return;
-  if(!sample)return toast('Questions use Gemini: add your API key in Settings.');
+  if(!sample)return toast('Questions need an API key: add one in Settings.');
   [...ch.children].forEach(b=>{if(b.textContent===q)b.remove()});
   inp.value='';btn.disabled=true;
   const item=document.createElement('div');item.innerHTML=`<div class="q">${esc(q)}</div><div class="a md">Thinking…</div>`;qa.appendChild(item);
@@ -1104,7 +1123,7 @@ function askBox(host,{chips,placeholder,prompt}){
   try{
    const r=await sample(prompt(q,hist),{cache:true,onText:({text})=>{a.innerHTML=md(text)}});
    a.innerHTML=md(r.text);hist.push({q,a:r.text.trim()});
-  }catch(e){a.textContent=e?.message||'Gemini couldn’t answer.'}
+  }catch(e){a.textContent=e?.message||'No answer came back. Try again.'}
   btn.disabled=false;
  }
  btn.onclick=()=>ask(inp.value);inp.onkeydown=e=>{if(e.key==='Enter')ask(inp.value)};
@@ -1121,7 +1140,7 @@ async function lookup(w,i,k){
  const o={id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,lemma:'',pos:'',meaning:'',note:'',sentence:c.text,lang:l.lang,lesson:l.title,added:Date.now()};curW=o;
  const box=$('word');box.hidden=false;openSheet();requestAnimationFrame(()=>{const st=$('study');if(phone())st.scrollTop=0;else box.scrollIntoView({block:'nearest',behavior:'smooth'})});
  box.innerHTML=`<div class="wh"><h3 lang="${esc(l.lang)}">${esc(w)}</h3><button id="wSay" aria-label="Hear the word"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Hear</button></div><div id="wHead" class="hint"></div><div id="wMean" style="font-weight:600"></div><div id="wSyn" class="wsyn"></div><div id="wIdiom"></div><div id="wEx" class="wex"></div><div id="wInfo" class="md"></div><div id="wAsk"></div><div class="btns"><button id="wSave" class="pri">Save word</button><button id="wX">Close</button></div>`;
- $('wHead').innerHTML=sample?'Looking it up…':'Meanings come from Gemini: <button class="linkish" data-a="set">add your API key</button>. You can still save the word with its sentence.';
+ $('wHead').innerHTML=sample?'Looking it up…':'Meanings need a Gemini or Groq key: <button class="linkish" data-a="set">add one</button>. You can still save the word with its sentence.';
  if(S.vocab.some(v=>v.lang===l.lang&&v.word.toLowerCase()===w.toLowerCase())){$('wSave').textContent='Saved';$('wSave').disabled=true}
  if(!sample)return;
  if(!navigator.onLine){$('wHead').textContent='You’re offline: meanings need the internet. You can still save the word with its sentence.';return}
@@ -1324,7 +1343,7 @@ $('fCreate').onclick=async()=>{
  const msg=m=>{$('fMsg').textContent=m;$('fMsg').hidden=false};
  const mf=$('fMedia').files[0]||sharedFile;
  if(!mf)return msg('Choose an audio or video file.');
- if(!canTx()){$('mImport').classList.remove('open');toast('Add your Gemini API key first: Gemini transcribes the file.');return openSettings()}
+ if(!canTx()){$('mImport').classList.remove('open');toast('Add a Gemini or Groq API key first: it’s needed to transcribe the file.');return openSettings()}
  if(!navigator.onLine)return msg(offMsg());
  S.set.lang=$('fLang').value;
  const l={id:'l'+Date.now().toString(36),title:$('fTitle').value.trim()||mf.name.replace(/\.[^.]+$/,''),lang:$('fLang').value,kind:'media',video:/^video/.test(mf.type)||(!mf.type&&/\.(mp4|m4v|mov|webm|mkv|3gp)$/i.test(mf.name)),cues:[],pos:0,mediaName:mf.name,capt:null,added:Date.now()};
@@ -1364,7 +1383,7 @@ save();
 openLesson();
 pickAI();
 addEventListener('online',()=>{renderLbar();autoTranslate();toast('Back online.')});
-addEventListener('offline',()=>{renderLbar();toast('You’re offline. Lessons on this device still play; Gemini needs the internet.')});
+addEventListener('offline',()=>{renderLbar();toast('You’re offline. Lessons on this device still play; translations and explanations need the internet.')});
 // the app and its files, for offline use and "Add to Home Screen"
 if('serviceWorker' in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 takeShared();
