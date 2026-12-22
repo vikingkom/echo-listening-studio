@@ -344,6 +344,10 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
   <p class="hint" style="margin:0">They work while a lesson is playing: the lock-screen or notification player, Bluetooth remotes, and headphone buttons (on many headphones, press twice for next track, three times for previous track).</p>
   <div class="mbrow"><label>Next track<select id="mbNext"><option value="back">Go back N lines and replay</option><option value="trans">Hear the translation of the last N lines, then replay them</option><option value="secs">Go back N seconds</option><option value="bm">Bookmark the current line</option><option value="next">Next line</option><option value="prev">Previous line</option></select></label><label>N<input id="mbNextN" type="number" min="1" max="30" inputmode="numeric"></label></div>
   <div class="mbrow"><label>Previous track<select id="mbPrev"><option value="back">Go back N lines and replay</option><option value="trans">Hear the translation of the last N lines, then replay them</option><option value="secs">Go back N seconds</option><option value="bm">Bookmark the current line</option><option value="next">Next line</option><option value="prev">Previous line</option></select></label><label>N<input id="mbPrevN" type="number" min="1" max="30" inputmode="numeric"></label></div>
+  <h3 style="margin-top:8px">Playback report</h3>
+  <p class="hint" style="margin:0">If the sound stops when the screen goes off: play a lesson, turn the screen off for 20 seconds, come back and copy this report. It lists your phone’s browser and what happened to the sound, not your lessons or your key.</p>
+  <div class="btns"><button id="plCopy">Copy report</button></div>
+  <pre id="plOut" class="hint" style="margin:0;max-height:180px;overflow:auto;white-space:pre-wrap;font-size:12px"></pre>
   <h3 style="margin-top:8px">AI</h3>
   <label>Model for translations, explanations and word meanings<select id="aiModel"><option value="gemini-flash-lite-latest">Gemini Flash-Lite (fast)</option><option value="gemini-flash-latest">Gemini Flash (more careful, slower)</option></select></label>
  </div>
@@ -430,6 +434,14 @@ const vel=$('media');
 // a video lesson's <video> is only a silent picture that follows it.
 const ael=document.createElement('audio');ael.preload='auto';document.body.appendChild(ael);vel.muted=true;
 const media=ael; // the player
+// ---- playback log: what happened to the sound, for the report in Settings (stays on this device) ----
+const APP_V='15',PLK='echo.playlog';
+let plog=[];try{plog=JSON.parse(localStorage.getItem(PLK))||[]}catch(e){}
+function pl(what){plog.push([Date.now(),what,document.hidden?'hidden':'visible',+(media.currentTime||0).toFixed(1),media.paused?'paused':'playing']);if(plog.length>120)plog=plog.slice(-120);try{localStorage.setItem(PLK,JSON.stringify(plog))}catch(e){}}
+// iPhone: tells the system this is media playback, which may carry on in the background
+const setAS=t=>{try{if(navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}};
+let want=false; // should the sound be playing? false once Echo or you pause it
+function pauseMedia(){want=false;media.pause()}
 let idx=0,playing=false,guard=-1,tok=0,pendNext=false,blobUrl=null;
 
 
@@ -608,7 +620,7 @@ function openEdit(){
 
 // playback
 function stopSpeech(){tok++;try{window.speechSynthesis?.cancel()}catch(e){}if(L()?.kind!=='media'){playing=false;setPlayIcon()}}
-function stopAll(){stopSpeech();if(!media.paused)media.pause()}
+function stopAll(){stopSpeech();want=false;if(!media.paused)media.pause()}
 async function say(text,lang){
  const l={lang:lang||L().lang};
 // The browser's own voices: it only speaks a language it has a voice for, and otherwise "ends" at once in silence.
@@ -642,7 +654,7 @@ function go(i,autoplay){
 }
 function togglePlay(){
  const l=L();if(!l)return;
- if(l.kind==='media'){if(!media.src)return toast('Choose this lesson’s media file first.');if(media.paused){media.play().catch(()=>toast('Playback was blocked. Press play again.'))}else media.pause()}
+ if(l.kind==='media'){if(!media.src)return toast('Choose this lesson’s media file first.');if(media.paused){media.play().catch(()=>toast('Playback was blocked. Press play again.'))}else pauseMedia()}
  else{if(playing)stopSpeech();else speakFrom(pendNext&&idx<l.cues.length-1?idx+1:idx)}
 }
 // the word being spoken, in the current line
@@ -668,15 +680,31 @@ function tick(){
   lastT=t;
   if(crossed&&guard!==idx){
    if(S.set.loop){media.currentTime=cc.start+0.001;lastT=null}
-   else if(S.set.auto){guard=idx;media.pause();if(t>cc.end+0.15)media.currentTime=cc.end;updHead();return}
+   else if(S.set.auto){guard=idx;pauseMedia();if(t>cc.end+0.15)media.currentTime=cc.end;updHead();return}
   }
   if(!S.set.loop){const j=c.findIndex(x=>t>=x.start&&t<x.end);if(j>=0&&j!==idx)setIdx(j)}
  }
  updHead();markWord();nextTick();
 }
 let lastT=null;
-media.addEventListener('play',()=>{if(trSpeaking){tok++;try{speechSynthesis.cancel()}catch(e){}}lastT=null;playing=true;setPlayIcon();nextTick();syncPic(true)});
-media.addEventListener('pause',()=>{playing=false;setPlayIcon();updHead();syncPic(true)});
+media.addEventListener('play',()=>{want=true;setAS('playback');pl('play');if(trSpeaking){tok++;try{speechSynthesis.cancel()}catch(e){}}lastT=null;playing=true;setPlayIcon();nextTick();syncPic(true)});
+media.addEventListener('pause',()=>{
+ playing=false;setPlayIcon();updHead();syncPic(true);
+ const phone=want&&!media.ended;pl(phone?'PAUSED BY THE PHONE':'pause');
+ if(phone)resumeSoon();
+});
+// Some phones pause everything at the moment the screen goes off. Echo starts again, but only right then:
+// a pause later on is a call or another app's sound, and Echo doesn't talk over that.
+let hidAt=0,tries=0,stopped=null;
+function resumeSoon(){
+ if(!document.hidden||Date.now()-hidAt>2500||tries>=3){if(document.hidden)stopped=Date.now();return}
+ tries++;setTimeout(()=>{if(!want||!media.paused)return;media.play().then(()=>pl('restarted'),e=>{pl('restart refused: '+(e?.name||e));stopped=Date.now()})},250*tries);
+}
+let beat=0;
+media.addEventListener('timeupdate',()=>{if(document.hidden&&Date.now()-beat>5000){beat=Date.now();pl('still playing')}});
+for(const ev of['waiting','stalled','error','ended'])media.addEventListener(ev,()=>{if(media.src)pl(ev+(ev==='error'?' '+(media.error?.code||''):''))});
+for(const ev of['freeze','resume'])document.addEventListener(ev,()=>pl('page '+ev));
+addEventListener('pagehide',()=>pl('page closed'));
 media.addEventListener('ended',()=>{playing=false;setPlayIcon()});
 media.addEventListener('seeked',()=>{updHead();syncPic(true)});
 media.addEventListener('ratechange',()=>syncPic());
@@ -690,7 +718,12 @@ function syncPic(exact){
  vel.playbackRate=media.playbackRate*(off>0.05&&off<=0.3&&!media.paused?(d>0?1.06:0.94):1);
  if(media.paused||!S.set.showVid){if(!vel.paused)vel.pause()}else if(vel.paused&&!media.ended)vel.play().catch(()=>{});
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncPic(true);follow();updHead()}});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){hidAt=Date.now();tries=0;stopped=null;beat=hidAt;if(!vel.paused)vel.pause();pl('SCREEN OFF OR APP LEFT');if(want&&media.paused)resumeSoon();return}
+ pl('back in Echo');
+ if(stopped){toast(`Your phone stopped the sound ${Math.max(0,Math.round((stopped-hidAt)/1000))} s after you left Echo. See Settings › Playback report.`);stopped=null}
+ syncPic(true);follow();updHead();
+});
 
 async function openLesson(){
  stopAll();
@@ -879,7 +912,14 @@ syncTL();
 // Settings
 for(const id of['bSet','bKeyBar','bKeyHint'])$(id).onclick=()=>openSettings();
 $('gkCancel').onclick=()=>$('mGemini').classList.remove('open');
+function plReport(){
+ const l=L(),t=x=>new Date(x).toTimeString().slice(0,8);
+ return[`Echo version ${APP_V}`,navigator.userAgent,`installed app: ${matchMedia('(display-mode: standalone)').matches||navigator.standalone===true?'yes':'no'}; audio session: ${navigator.audioSession?.type||'none'}; media session: ${'mediaSession' in navigator?'yes':'no'}`,
+  `lesson: ${l?(l.kind==='media'?(l.video?'video file':'audio file'):'read aloud by the phone’s voice'):'none'}; auto-pause: ${S.set.auto?'on':'off'}`,'',...plog.slice(-60).map(x=>`${t(x[0])}  ${x[1]}  [${x[2]}, ${x[4]}, at ${x[3]} s]`)].join('\n');
+}
+$('plCopy').onclick=async()=>{const r=plReport();try{await navigator.clipboard.writeText(r);toast('Report copied.')}catch(e){const g=getSelection();g.selectAllChildren($('plOut'));toast('Select and copy the report below.')}};
 function openSettings(){
+ $('plOut').textContent=plReport();
  closeSheet();$('gkMsg').hidden=true;$('gkKey').value='';$('gkRemove').hidden=!hasKey();
  $('gkState').innerHTML=hasKey()?'<span class="dev">✓ A Gemini key is saved in this browser.</span> Paste a new one to replace it.':'<b>No Gemini key yet.</b>';
  $('mGemini').classList.add('open');if(!hasKey())$('gkKey').focus();
@@ -1157,7 +1197,7 @@ $('native').onchange=()=>{S.set.native=$('native').value;save();renderStudy();re
 $('bMic').onclick=()=>{
  if(!dict)return;
  if(dOn){dict.stop().catch(()=>{});return}
- stopAll();dBuf='';shIdx=idx;$('shOut').innerHTML='';$('shLive').textContent='Listening…';
+ stopAll();setAS('auto');dBuf='';shIdx=idx;$('shOut').innerHTML='';$('shLive').textContent='Listening…';
  dict.start().catch(e=>{$('shLive').textContent='';if(e?.code==='not_granted'){dict=null;renderStudy();toast('Microphone access was declined.')}else toast('Couldn’t start listening.')});
 };
 $('bChk').onclick=()=>{const l=L(),v=$('dIn').value.trim();if(!l||!v)return;$('dOut').innerHTML=compare(l.cues[idx].text,v,l.lang)};
