@@ -1,4 +1,5 @@
-// Transcription with Whisper on Groq, called straight from this browser with the person's own Groq key.
+// Groq, called straight from this browser with the person's own Groq key: transcription with Whisper, and
+// text answers (translations, word lookups, explanations) from the language models it hosts.
 // Groq takes files up to 25 MB (free tier). Longer ones are cut into overlapping pieces here: MP3s are cut
 // between frames without decoding; anything else is decoded and sent as small mono WAV pieces.
 // Gives the same result as EchoGemini.transcribeFile: { cues, lang, engine }.
@@ -14,17 +15,67 @@
     const t = setTimeout(ok, ms); if (signal) signal.addEventListener('abort', () => { clearTimeout(t); bad(abortErr()); }, { once: true });
   });
   const netErr = () => new Error(typeof navigator !== 'undefined' && navigator.onLine === false ? 'You’re offline. This needs the internet.' : 'Can’t reach Groq.');
-  function errText(status, body) {
+  function errText(status, body, text) {
     const j = parseJ(body), m = String((j && j.error && j.error.message) || body || status);
     if (status === 401) return 'Groq didn’t accept the API key.';
-    if (status === 413) return 'Groq says this file is too large.';
-    if (status === 429) { const w = (/try again in ([\dhms.]+)/i.exec(m) || [])[1]; return 'Groq’s usage limit is reached. Try again ' + (w ? 'in ' + w.replace(/\.$/, '').replace(/\.\d+s/, 's') : 'later') + ', or choose Gemini for transcription in Settings.'; }
+    if (status === 413) return text ? 'This is more text than your Groq plan allows per minute. Choose another model in Settings.' : 'Groq says this file is too large.';
+    if (text && (status === 404 || /model.*(not exist|decommissioned|not have access|blocked)/i.test(m))) return 'Your Groq account can’t use this model. Choose another one in Settings.';
+    if (status === 429) { const w = (/try again in ([\dhms.]+)/i.exec(m) || [])[1]; return 'Groq’s usage limit is reached. Try again ' + (w ? 'in ' + w.replace(/\.$/, '').replace(/\.\d+s/, 's') : 'later') + ', or choose ' + (text ? 'another model' : 'Gemini for transcription') + ' in Settings.'; }
     if (status >= 500) return 'Groq is having trouble right now. Try again in a minute.';
     return 'Groq: ' + m.slice(0, 300);
   }
   Q.check = async key => {
     let r; try { r = await fetch(Q.base + '/models', { headers: { Authorization: 'Bearer ' + key } }); } catch (e) { throw netErr(); }
     if (!r.ok) throw new Error(errText(r.status, await r.text()));
+  };
+
+  // the text models this account can use (Groq's list also has speech and safety models)
+  Q.textModels = async () => {
+    const r = await fetch(Q.base + '/models', { headers: { Authorization: 'Bearer ' + Q.key } });
+    if (!r.ok) throw new Error(errText(r.status, await r.text(), true));
+    return ((await r.json()).data || []).filter(m => m && m.id && m.active !== false && !/whisper|orpheus|guard|tts|speech/i.test(m.id)).map(m => String(m.id)).sort();
+  };
+
+  // ---- text answers: same call as EchoGemini.stream -> { text, model } ----
+  // as little thinking as each model accepts; models not named here get their own default
+  const think = m => /gpt-oss/.test(m) ? { reasoning_effort: 'low', include_reasoning: false } : /qwen3/.test(m) ? { reasoning_effort: 'none' } : {};
+  const clean = t => t.replace(/<think>[\s\S]*?(<\/think>\s*|$)/g, ''); // some models write their thinking into the answer
+  Q.stream = async function (prompt, { model, json = false, onText, signal, maxWait = 10 } = {}) {
+    if (!Q.key) throw new Error('Add a Groq API key first.');
+    // Groq's JSON mode only makes objects; a list is asked for in the prompt alone
+    let extra = think(model), mode = json && !/JSON array/.test(prompt) ? { response_format: { type: 'json_object' } } : {};
+    for (let i = 0; ; i++) {
+      const live = !!onText && !json; let r;
+      try {
+        r = await fetch(Q.base + '/chat/completions', { method: 'POST', signal, headers: { Authorization: 'Bearer ' + Q.key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model, messages: [{ role: 'user', content: String(prompt) }], temperature: 0.2, stream: live, ...extra, ...mode }) });
+      } catch (e) { if (signal && signal.aborted) throw e; throw netErr(); }
+      if (!r.ok) {
+        const t = await r.text();
+        if (r.status === 400 && /reasoning/i.test(t) && Object.keys(extra).length) { extra = {}; continue; }
+        if (r.status === 400 && /json/i.test(t) && mode.response_format) { mode = {}; continue; }
+        const secs = parseFloat(r.headers.get('retry-after')) || 2 * 2 ** i;
+        if (i < 4 && (r.status === 429 || r.status >= 500) && secs <= maxWait) { await sleep(secs * 1000 + 300, signal); continue; }
+        throw Object.assign(new Error(errText(r.status, t, true)), { status: r.status });
+      }
+      let text = '';
+      if (!live) { const j = parseJ(await r.text()); text = clean(String(j?.choices?.[0]?.message?.content || '')); }
+      else {
+        const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', all = '';
+        for (;;) {
+          const { value, done } = await rd.read(); if (done) break;
+          buf += dec.decode(value, { stream: true }); let k;
+          while ((k = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, k).trim(); buf = buf.slice(k + 1);
+            const j = line.startsWith('data:') ? parseJ(line.slice(5).trim()) : null; if (!j) continue;
+            if (j.error) throw new Error(errText(500, ''));
+            const d = j.choices?.[0]?.delta?.content; if (d) { all += d; text = clean(all); if (text) onText({ text }); }
+          }
+        }
+      }
+      if (!text.trim()) throw new Error('The model on Groq gave an empty answer. Try again.');
+      return { text, model };
+    }
   };
 
   // ---- cutting long files ----
