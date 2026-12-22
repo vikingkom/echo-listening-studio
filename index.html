@@ -8,6 +8,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="prompts.js"></script>
 <script src="gemini.js"></script>
+<script src="groq.js"></script>
 <meta name="theme-color" content="#2440e6">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -317,7 +318,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
 <div class="modal" id="mImport" role="dialog" aria-modal="true" aria-labelledby="impH">
  <div class="card">
   <h2 id="impH">New lesson</h2>
-  <p class="hint" style="margin:0">Add an audio or video file. Gemini transcribes it and translates every line, and the lesson is kept on this device so it plays offline.</p>
+  <p class="hint" style="margin:0">Add an audio or video file. Echo transcribes it and translates every line, and the lesson is kept on this device so it plays offline.</p>
   <label>Audio or video file<input id="fMedia" type="file" accept="audio/*,video/*"></label>
   <p id="fShared" class="dev" style="margin:0;font-weight:600" hidden></p>
   <div class="two">
@@ -332,11 +333,22 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
 <div class="modal" id="mGemini" role="dialog" aria-modal="true" aria-labelledby="gkH">
  <div class="card">
   <div class="wh"><h2 id="gkH">Settings</h2><button id="gkCancel">Close</button></div>
-  <p class="hint" style="margin:0">Echo uses Google’s Gemini for transcribing, translations, explanations and word meanings. Get a key at aistudio.google.com (Get API key); a key from a project without billing uses the free tier. The key is checked with Google, then kept in this browser only and sent nowhere but Google.</p>
+  <p class="hint" style="margin:0">Echo uses Google’s Gemini for translations, explanations, word meanings and, unless you choose Groq below, transcribing. Get a key at aistudio.google.com (Get API key); a key from a project without billing uses the free tier. The key is checked with Google, then kept in this browser only and sent nowhere but Google.</p>
   <p id="gkState" style="margin:0"></p>
   <label>Gemini API key<input id="gkKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key"></label>
   <p id="gkMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
   <div class="btns"><button id="gkSave" class="pri">Check and save key</button><button id="gkRemove" hidden>Remove key</button></div>
+  <h3 style="margin-top:8px">Groq (optional)</h3>
+  <p class="hint" style="margin:0">Groq runs Whisper, a cheaper way to transcribe. When you use it, Groq gets a copy of the audio. Get a key at console.groq.com (API Keys). It is kept in this browser only and sent nowhere but Groq.</p>
+  <p id="gqState" style="margin:0"></p>
+  <label>Groq API key<input id="gqKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key"></label>
+  <p id="gqMsg" class="hint" style="color:var(--bad);margin:0" hidden></p>
+  <div class="btns"><button id="gqSave" class="pri">Check and save key</button><button id="gqRemove" hidden>Remove key</button></div>
+  <h3 style="margin-top:8px">AI models</h3>
+  <label>Transcription<select id="mdTx"></select></label>
+  <label>Translation<select id="mdTr"></select></label>
+  <label>Word lookup<select id="mdWord"></select></label>
+  <label>Explanations and questions<select id="mdExplain"></select></label>
   <h3 style="margin-top:8px">Display</h3>
   <label class="radio"><input type="checkbox" id="setTimes"> Show line times beside the transcript</label>
   <label class="radio"><input type="checkbox" id="setTL"> Show the timeline bar in the control panel</label>
@@ -348,8 +360,6 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
   <p class="hint" style="margin:0">If the sound stops when the screen goes off: play a lesson, turn the screen off for 20 seconds, come back and copy this report. It lists your phone’s browser and what happened to the sound, not your lessons or your key.</p>
   <div class="btns"><button id="plCopy">Copy report</button></div>
   <pre id="plOut" class="hint" style="margin:0;max-height:180px;overflow:auto;white-space:pre-wrap;font-size:12px"></pre>
-  <h3 style="margin-top:8px">AI</h3>
-  <label>Model for translations, explanations and word meanings<select id="aiModel"><option value="gemini-flash-lite-latest">Gemini Flash-Lite (fast)</option><option value="gemini-flash-latest">Gemini Flash (more careful, slower)</option></select></label>
  </div>
 </div>
 
@@ -435,7 +445,7 @@ const vel=$('media');
 const ael=document.createElement('audio');ael.preload='auto';document.body.appendChild(ael);vel.muted=true;
 const media=ael; // the player
 // ---- playback log: what happened to the sound, for the report in Settings (stays on this device) ----
-const APP_V='15',PLK='echo.playlog';
+const APP_V='16',PLK='echo.playlog';
 let plog=[];try{plog=JSON.parse(localStorage.getItem(PLK))||[]}catch(e){}
 function pl(what){plog.push([Date.now(),what,document.hidden?'hidden':'visible',+(media.currentTime||0).toFixed(1),media.paused?'paused':'playing']);if(plog.length>120)plog=plog.slice(-120);try{localStorage.setItem(PLK,JSON.stringify(plog))}catch(e){}}
 // iPhone: tells the system this is media playback, which may carry on in the background
@@ -764,10 +774,10 @@ function renderLbar(){
   const live=j.live&&l.cues.length?` · ${l.cues.length} lines so far, you can start listening`:'';
   h=`<div class="grow"><b>${esc(j.label||'Working')}…</b> ${j.progress?esc(j.progress)+'%':''}${esc(live)}<div class="bar"><i style="width:${Math.max(2,+j.progress||0)}%"></i></div><div class="hint" style="margin-top:6px">Keep this page open until it’s done.</div></div><button data-a="cancel">Cancel</button>`;
  }else{
-  const capt={gemini:'transcribed with Gemini',file:'your subtitles',manual:'captions from the uploader',auto:'YouTube’s automatic captions',whisper:'transcribed with Whisper',parakeet:'transcribed with Parakeet'}[l.capt]||(l.cues.length?'':'no transcript yet');
+  const capt={gemini:'transcribed with Gemini','groq-turbo':'transcribed with Whisper Turbo on Groq',groq:'transcribed with Whisper Large on Groq',file:'your subtitles',manual:'captions from the uploader',auto:'YouTube’s automatic captions',whisper:'transcribed with Whisper',parakeet:'transcribed with Parakeet'}[l.capt]||(l.cues.length?'':'no transcript yet');
   const src='On this device, plays offline';
-  h=`<div class="grow">${j?.state==='error'?`<b style="color:var(--bad)">${esc(j.error)}</b><br>`:''}<span class="hint">${esc(src)}${capt?' · '+esc(capt):''}</span>${!hasKey()&&!l.cues.length?'<br><span class="hint">Add your Gemini API key in Settings to transcribe it.</span>':''}</div>`;
-  if(navigator.onLine&&hasKey())h+=`<button data-a="tx">${l.cues.length?'Re-transcribe':'Transcribe'}</button>`;
+  h=`<div class="grow">${j?.state==='error'?`<b style="color:var(--bad)">${esc(j.error)}</b><br>`:''}<span class="hint">${esc(src)}${capt?' · '+esc(capt):''}</span>${!canTx()&&!l.cues.length?'<br><span class="hint">Add your Gemini API key in Settings to transcribe it.</span>':''}</div>`;
+  if(navigator.onLine&&canTx())h+=`<button data-a="tx">${l.cues.length?'Re-transcribe':'Transcribe'}</button>`;
  }
  b.innerHTML=h;b.hidden=false;
 }
@@ -775,7 +785,7 @@ function applyJob(l,r){
  const cur=l===L(),wasLive=!!l.job?.live;
  if(r?.lang&&(!l.lang||l.lang==='auto'))l.lang=normLang(r.lang);
  if(r?.cues){const marks=l.cues.filter(c=>c.bm&&typeof c.start==='number').map(c=>[c.start,c.bmAt]);l.cues=joinCues(r.cues);
-  for(const [t,at] of marks){const n=l.cues.find(c=>t>=c.start-0.3&&t<c.end)||l.cues.reduce((a,c)=>Math.abs(c.start-t)<Math.abs(a.start-t)?c:a,l.cues[0]);if(n){n.bm=true;n.bmAt=at}}l.capt='gemini';if(!wasLive)l.pos=0}
+  for(const [t,at] of marks){const n=l.cues.find(c=>t>=c.start-0.3&&t<c.end)||l.cues.reduce((a,c)=>Math.abs(c.start-t)<Math.abs(a.start-t)?c:a,l.cues[0]);if(n){n.bm=true;n.bmAt=at}}l.capt=r.engine||'gemini';if(!wasLive)l.pos=0}
  delete l.job;save();
  populateSel();
  if(cur){if(!wasLive)idx=0;idx=Math.max(0,Math.min(idx,l.cues.length-1));renderTx();drawTL();renderStudy();renderLbar()}
@@ -829,19 +839,35 @@ function splitInside(cues){
 const GK='echo.gemini.key';
 EchoGemini.key=localStorage.getItem(GK)||'';
 const hasKey=()=>!!EchoGemini.key;
+const GQ='echo.groq.key';
+EchoGroq.key=localStorage.getItem(GQ)||'';
+// ---- which model does which job: to offer another model, add it to a list here ----
+const TEXT_MODELS=[['gemini-flash-lite-latest','Gemini Flash-Lite (fast, cheapest)'],['gemini-flash-latest','Gemini Flash (more careful, slower)']];
+const TX_MODELS=[['gemini','Gemini Transcribe'],['groq:whisper-large-v3-turbo','Whisper Turbo on Groq (cheapest)'],['groq:whisper-large-v3','Whisper Large on Groq (more careful)']];
+const JOBS={tx:['mdTx',TX_MODELS],tr:['mdTr',TEXT_MODELS],word:['mdWord',TEXT_MODELS],explain:['mdExplain',TEXT_MODELS]};
+// before this there was one text model for everything (gemModel): it carries over to each text job
+S.set.models=Object.assign({tx:'gemini',tr:S.set.gemModel,word:S.set.gemModel,explain:S.set.gemModel},S.set.models||{});
+for(const k in JOBS)if(!JOBS[k][1].some(m=>m[0]===S.set.models[k]))S.set.models[k]=JOBS[k][1][0][0];
+const onGroq=()=>S.set.models.tx.startsWith('groq:')&&!!EchoGroq.key;
+const canTx=()=>onGroq()||hasKey(); // Groq chosen but its key is gone: Gemini transcribes
+function syncModels(){
+ for(const k in JOBS){const [id,ms]=JOBS[k];$(id).innerHTML=ms.map(([v,n])=>`<option value="${v}"${v.startsWith('groq:')&&!EchoGroq.key?' disabled':''}>${n}${v.startsWith('groq:')&&!EchoGroq.key?': add a Groq key first':''}</option>`).join('');
+  $(id).value=k==='tx'&&!onGroq()?'gemini':S.set.models[k]}
+}
+for(const k in JOBS)$(JOBS[k][0]).onchange=e=>{S.set.models[k]=e.target.value;save();renderLbar()};
 const offMsg=()=>'You’re offline. This needs the internet.';
 // Answers Gemini already gave are kept on this device (word lookups and questions), so asking the same
 // thing again costs no request, is instant and works offline. Keyed by model + the exact prompt.
 const AIC='echo.aicache',AIC_MAX=300;
 let aic=null;const aicLoad=()=>{if(!aic){try{aic=JSON.parse(localStorage.getItem(AIC))||{}}catch(e){aic={}}}return aic};
-const aicKey=(prompt,json)=>{let h=2166136261;const t=(S.set.gemModel||'')+'|'+(json?1:0)+'|'+prompt;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)+t.length.toString(36)};
+const aicKey=(prompt,json,model)=>{let h=2166136261;const t=model+'|'+(json?1:0)+'|'+prompt;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)+t.length.toString(36)};
 function aicPut(k,text){const c=aicLoad();c[k]={t:text,at:Date.now()};const ks=Object.keys(c);if(ks.length>AIC_MAX)ks.sort((a,b)=>c[a].at-c[b].at).slice(0,ks.length-AIC_MAX).forEach(x=>delete c[x]);
  for(let n=0;n<5;n++){try{localStorage.setItem(AIC,JSON.stringify(c));return}catch(e){const o=Object.keys(c).sort((a,b)=>c[a].at-c[b].at);o.slice(0,Math.ceil(o.length/4)).forEach(x=>delete c[x])}}}
 async function gemText(prompt,opts={}){
- const k=opts.cache?aicKey(prompt,opts.json):null,hit=k&&aicLoad()[k];
+ const model=S.set.models[opts.job||'explain'],k=opts.cache?aicKey(prompt,opts.json,model):null,hit=k&&aicLoad()[k];
  if(hit){hit.at=Date.now();opts.onText?.({text:hit.t});return {text:hit.t,cached:true}}
  if(!navigator.onLine)throw {message:offMsg()};
- try{const r=await EchoGemini.stream(prompt,{model:S.set.gemModel,json:!!opts.json,onText:opts.onText,signal:opts.signal});if(k&&r.text.trim())aicPut(k,r.text);return r}
+ try{const r=await EchoGemini.stream(prompt,{model,json:!!opts.json,onText:opts.onText,signal:opts.signal});if(k&&r.text.trim())aicPut(k,r.text);return r}
  catch(e){throw {message:e.message,aborted:e?.name==='AbortError'||opts.signal?.aborted}}
 }
 gemText.json=async(prompt,opts={})=>{
@@ -855,15 +881,12 @@ gemText.json=async(prompt,opts={})=>{
 const aiErr=e=>toast(e?.message||'Gemini couldn’t answer.');
 function pickAI(){
  sample=hasKey()?gemText:null;
- const ms=[...$('aiModel').options].map(o=>o.value);
- if(!ms.includes(S.set.gemModel))S.set.gemModel=ms[0];
- $('aiModel').value=S.set.gemModel;
+ syncModels();
  $('gkBar').hidden=hasKey();
  renderStudy();renderLbar();fillLangs();autoTranslate();
 }
 $('more').open=!!S.set.moreOpen;
 $('more').addEventListener('toggle',()=>{S.set.moreOpen=$('more').open;save()});
-$('aiModel').onchange=()=>{S.set.gemModel=$('aiModel').value;save()};
 function syncTL(){for(const [c,k,id] of [['tl','showTL','setTL'],['times','showTimes','setTimes']]){document.body.classList.toggle(c,!!S.set[k]);$(id).checked=!!S.set[k]}}
 // ---- headphone and lock-screen buttons (Media Session) ----
 const MB={mbNext:['back',2],mbPrev:['trans',2]};
@@ -922,6 +945,8 @@ function openSettings(){
  $('plOut').textContent=plReport();
  closeSheet();$('gkMsg').hidden=true;$('gkKey').value='';$('gkRemove').hidden=!hasKey();
  $('gkState').innerHTML=hasKey()?'<span class="dev">✓ A Gemini key is saved in this browser.</span> Paste a new one to replace it.':'<b>No Gemini key yet.</b>';
+ $('gqMsg').hidden=true;$('gqKey').value='';$('gqRemove').hidden=!EchoGroq.key;syncModels();
+ $('gqState').innerHTML=EchoGroq.key?'<span class="dev">✓ A Groq key is saved in this browser.</span> Paste a new one to replace it.':'<b>No Groq key yet.</b>';
  $('mGemini').classList.add('open');if(!hasKey())$('gkKey').focus();
 }
 async function saveGeminiKey(key){
@@ -937,11 +962,26 @@ async function saveGeminiKey(key){
 $('gkSave').onclick=()=>{const k=$('gkKey').value.trim();if(k)saveGeminiKey(k)};
 $('gkKey').addEventListener('keydown',e=>{if(e.key==='Enter')$('gkSave').click()});
 $('gkRemove').onclick=()=>confirmBox('Remove the Gemini key from this browser?',()=>saveGeminiKey(''),'Remove');
+async function saveGroqKey(key){
+ const b=$('gqSave'),had=!!EchoGroq.key;b.disabled=true;$('gqMsg').hidden=true;
+ try{
+  if(key)await EchoGroq.check(key);
+  if(key)localStorage.setItem(GQ,key);else localStorage.removeItem(GQ);
+  EchoGroq.key=key;
+  if(!key)S.set.models.tx='gemini';else if(!had)S.set.models.tx='groq:whisper-large-v3-turbo'; // a first key is there to be used
+  save();pickAI();openSettings();
+  toast(!key?'Groq key removed. Gemini transcribes again.':had?'Groq key replaced.':'Groq is set up: new transcriptions use Whisper Turbo. You can change that under AI models.');
+ }catch(e){$('gqMsg').textContent=e.message;$('gqMsg').hidden=false}
+ b.disabled=false;
+}
+$('gqSave').onclick=()=>{const k=$('gqKey').value.trim();if(k)saveGroqKey(k)};
+$('gqKey').addEventListener('keydown',e=>{if(e.key==='Enter')$('gqSave').click()});
+$('gqRemove').onclick=()=>confirmBox('Remove the Groq key from this browser?',()=>saveGroqKey(''),'Remove');
 
-// ---- transcription: files stay on the device and Gemini gets a copy ----
+// ---- transcription: files stay on the device and Gemini or Groq gets a copy ----
 const jobs={};
 async function transcribe(l,blob){
- if(!hasKey())return openSettings();
+ if(!canTx())return openSettings();
  if(!navigator.onLine)return toast(offMsg());
  if(!blob){try{blob=await getBlob(l.id)}catch(e){}if(!blob)return toast('This lesson’s file isn’t on this device any more.')}
  const ac=new AbortController();jobs[l.id]=ac;
@@ -953,7 +993,7 @@ async function transcribe(l,blob){
   onProgress:p=>{if(l.job){l.job.progress=Math.round(p*100);upd()}},
   onCues:c=>{if(!l.job?.live)return;raw.push(...c);const n=l.cues.length;l.cues=joinCues(raw);if(l===L()){renderTx();drawTL();if(!n){idx=0;renderStudy()}}}};
  try{
-  const r=await EchoGemini.transcribeFile(blob,l.mediaName||'audio',o);
+  const r=onGroq()?await EchoGroq.transcribeFile(blob,l.mediaName||'audio',{...o,model:S.set.models.tx.slice(5)}):await EchoGemini.transcribeFile(blob,l.mediaName||'audio',o);
   if(S.lessons.includes(l))applyJob(l,r);
  }catch(e){if(S.lessons.includes(l)){l.job={state:'error',error:ac.signal.aborted?'Cancelled.':e.message};upd()}}
  delete jobs[l.id];
@@ -961,7 +1001,7 @@ async function transcribe(l,blob){
 async function translateLine(){
  const l=L(),c=l.cues[idx],b=$('bTr');b.disabled=true;b.textContent='Translating…';
  try{
-  const r=await sample(EchoPrompts.translateLine({LN:langName(l.lang),N:S.set.native,text:c.text}));c.tr=r.text.trim();
+  const r=await sample(EchoPrompts.translateLine({LN:langName(l.lang),N:S.set.native,text:c.text}),{job:'tr'});c.tr=r.text.trim();
   c.trl=S.set.native;
   save();renderTx();if(L()===l&&l.cues[idx]===c){$('sTr').textContent=c.tr;renderFTr()}
  }catch(e){aiErr(e)}
@@ -1003,7 +1043,7 @@ function trButton(){
 // Translates every line that needs it with Gemini. force: redo all lines.
 // translates a batch of lines; if Gemini returns a different number of lines, the batch is split and retried
 async function trBatch(part,l,native,depth=0){
- const r=await sample.json(EchoPrompts.translateLines({LN:langName(l.lang),N:native,texts:part.map(c=>c.text)}));
+ const r=await sample.json(EchoPrompts.translateLines({LN:langName(l.lang),N:native,texts:part.map(c=>c.text)}),{job:'tr'});
  if(Array.isArray(r)&&r.length===part.length&&r.every(x=>typeof x==='string'&&x.trim())){part.forEach((c,i)=>{c.tr=r[i].trim();c.trl=native});return}
  if(part.length<2||depth>3)throw {message:'the translation came back out of step'};
  const h=Math.ceil(part.length/2);await trBatch(part.slice(0,h),l,native,depth+1);await trBatch(part.slice(h),l,native,depth+1);
@@ -1088,7 +1128,7 @@ async function lookup(w,i,k){
  try{
   const LN=langName(l.lang),N=S.set.native;
   lookupAC?.abort();lookupAC=new AbortController();
-  const r=await sample.json(EchoPrompts.word({LN,N,word:w,text:c.text}),{cache:true,signal:lookupAC.signal});
+  const r=await sample.json(EchoPrompts.word({LN,N,word:w,text:c.text}),{job:'word',cache:true,signal:lookupAC.signal});
   if(curW!==o)return;
   for(const k of ['lemma','pos','meaning','form','partners','grammar','prepositions','parts'])o[k]=String(r?.[k]??'').trim();
   const lst=v=>(Array.isArray(v)?v:String(v||'').split(/[,;]/)).map(x=>String(x).trim()).filter(Boolean);
@@ -1254,10 +1294,10 @@ $('wq').oninput=renderWords;
 $('wlist').onclick=e=>{const id=e.target.closest('[data-del]')?.dataset.del;if(!id)return;S.vocab=S.vocab.filter(v=>v.id!==id);save();syncToggles();renderWords();renderTx();renderStudy()};
 $('wCopy').onclick=()=>{const t=['word\tlemma\tpart of speech\tmeaning\tsentence\tlanguage',...S.vocab.map(v=>[v.word,v.lemma,v.pos,v.meaning,v.sentence,langName(v.lang)].map(x=>String(x||'').replace(/\s+/g,' ')).join('\t'))].join('\n');navigator.clipboard.writeText(t).then(()=>toast('Copied. Paste into a spreadsheet or flashcard app.'),()=>toast('Copy was blocked by the browser.'))};
 // import
-// "Detect automatically" needs Gemini; the last language used is remembered
+// "Detect automatically" needs a transcriber; the last language used is remembered
 function fillLangs(){
- const sel=S.set.lang&&(S.set.lang!=='auto'||hasKey())?S.set.lang:hasKey()?'auto':'es';
- $('fLang').innerHTML=(hasKey()?'<option value="auto">Detect automatically</option>':'')+LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join('');
+ const sel=S.set.lang&&(S.set.lang!=='auto'||canTx())?S.set.lang:canTx()?'auto':'es';
+ $('fLang').innerHTML=(canTx()?'<option value="auto">Detect automatically</option>':'')+LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join('');
  $('fLang').value=sel;
 }
 let sharedFile=null; // a file shared to Echo from another app
@@ -1284,7 +1324,7 @@ $('fCreate').onclick=async()=>{
  const msg=m=>{$('fMsg').textContent=m;$('fMsg').hidden=false};
  const mf=$('fMedia').files[0]||sharedFile;
  if(!mf)return msg('Choose an audio or video file.');
- if(!hasKey()){$('mImport').classList.remove('open');toast('Add your Gemini API key first: Gemini transcribes the file.');return openSettings()}
+ if(!canTx()){$('mImport').classList.remove('open');toast('Add your Gemini API key first: Gemini transcribes the file.');return openSettings()}
  if(!navigator.onLine)return msg(offMsg());
  S.set.lang=$('fLang').value;
  const l={id:'l'+Date.now().toString(36),title:$('fTitle').value.trim()||mf.name.replace(/\.[^.]+$/,''),lang:$('fLang').value,kind:'media',video:/^video/.test(mf.type)||(!mf.type&&/\.(mp4|m4v|mov|webm|mkv|3gp)$/i.test(mf.name)),cues:[],pos:0,mediaName:mf.name,capt:null,added:Date.now()};
