@@ -37,7 +37,9 @@ On Android, once Echo is installed, it appears in the **Share** menu of other ap
 
 Once the app has been opened, it opens again without the internet. Lessons play offline, with their transcripts and translations. Creating a lesson and anything that asks Gemini need the internet; Echo says so instead of failing quietly.
 
-Lessons, saved words and the key are stored in this browser (localStorage and IndexedDB). They don't sync between devices.
+Everything is stored in this browser: lessons, saved words and media files in IndexedDB, which can use a large part of the free disk space; settings and the keys in localStorage. Nothing syncs between devices, and clearing the browser's data for the site deletes it. If a change can't be saved, for example because the device is full, Echo says so.
+
+Lessons made before version 18 are moved from localStorage to IndexedDB the first time Echo opens. The old copy is removed only after the new one has been read back and compared.
 
 ## Limits
 
@@ -67,6 +69,7 @@ git push origin main; git push origin "$(git subtree split --prefix public main)
 ## Files
 
 - `public/index.html`: the app (player, lessons, study panel, Settings).
+- `public/store.js`: where lessons and saved words are kept (IndexedDB), and the one-time move from localStorage.
 - `public/prompts.js`: every prompt Echo sends to Gemini (transcription, translation, line and word explanations, follow-up questions).
 - `public/gemini.js`: the Gemini calls (streamed answers, file upload, transcription).
 - `public/groq.js`: Groq: transcription with Whisper (including cutting long files) and text answers.
