@@ -6,6 +6,7 @@
 <title>Echo listening studio</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="store.js"></script>
 <script src="prompts.js"></script>
 <script src="gemini.js"></script>
 <script src="groq.js"></script>
@@ -390,7 +391,7 @@ footer button[aria-pressed=true]{background:#fff;color:#2440e6;border-color:#fff
 
 <script>
 addEventListener('error',e=>{const t=document.getElementById('toast');if(!t||!e.message)return;t.textContent='Echo hit an error: '+e.message+(e.lineno?' (line '+e.lineno+')':'');t.hidden=false;clearTimeout(t._e);t._e=setTimeout(()=>t.hidden=true,12000)});
-{
+(async()=>{
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -414,15 +415,17 @@ const DEMO={id:'demo-mercado',title:'Sample · En el mercado',lang:'es',kind:'sp
  {who:'Lucía',text:'Perfecto. Hasta el sábado, entonces.',tr:'Perfect. See you Saturday, then.'},
  {who:'Tendero',text:'Hasta luego, que tenga un buen día.',tr:'Bye, have a nice day.'}]};
 
-const K='echo.v1';
+// lessons, words and settings: see store.js
 let S=null;
-try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
-if(!S||!Array.isArray(S.lessons))S={lessons:[],cur:null,vocab:[],set:{}};
-if(!Array.isArray(S.vocab))S.vocab=[];
+try{S=await EchoStore.open()}catch(e){
+ $('tx').innerHTML='<div class="empty"><h2>Echo can’t open your lessons right now</h2><p style="margin:0">They’re still on this device, but the browser didn’t let Echo read them. Reload the page, or restart the browser if that doesn’t help.</p><div class="btns"><button class="pri" id="eReload">Reload</button></div></div>';
+ $('eReload').onclick=()=>location.reload();return}
+const storeWarn=S.warn;delete S.warn;
 if(!S.demoGone&&!S.lessons.some(l=>l.id===DEMO.id))S.lessons.unshift(structuredClone(DEMO));
 S.set=Object.assign({rate:1,loop:false,auto:false,hide:false,showTr:true,showVid:true,showTL:false,showTimes:false,native:'English'},S.set||{});
 if(!S.lessons.some(l=>l.id===S.cur))S.cur=S.lessons[0]?.id||null;
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+// name every lesson that was changed and may not be the open one: save(l)
+const save=(...lessons)=>EchoStore.save(S,...lessons);
 const L=()=>S.lessons.find(l=>l.id===S.cur);
 
 // media storage
@@ -435,6 +438,7 @@ async function delBlob(id){delete memBlobs[id];try{const db=await idb();db.trans
 // toast
 let tT;
 function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,Math.max(3800,m.length*60))}
+EchoStore.onError=toast;if(storeWarn)toast(storeWarn);
 
 let sample=null,dict=null; // sample: Gemini, once a key is set; dict: the browser's speech recognition
 
@@ -446,7 +450,7 @@ const vel=$('media');
 const ael=document.createElement('audio');ael.preload='auto';document.body.appendChild(ael);vel.muted=true;
 const media=ael; // the player
 // ---- playback log: what happened to the sound, for the report in Settings (stays on this device) ----
-const APP_V='17',PLK='echo.playlog';
+const APP_V='18',PLK='echo.playlog';
 let plog=[];try{plog=JSON.parse(localStorage.getItem(PLK))||[]}catch(e){}
 function pl(what){plog.push([Date.now(),what,document.hidden?'hidden':'visible',+(media.currentTime||0).toFixed(1),media.paused?'paused':'playing']);if(plog.length>120)plog=plog.slice(-120);try{localStorage.setItem(PLK,JSON.stringify(plog))}catch(e){}}
 // iPhone: tells the system this is media playback, which may carry on in the background
@@ -529,7 +533,7 @@ async function loadThumbs(list){
   const r=await probeMedia(b,true);
   if(r.duration&&!l.duration)l.duration=r.duration;
   if(r.thumb){await putBlob('thumb:'+l.id,r.thumb).catch(()=>{});l.thumb=true;thumbUrls[l.id]=URL.createObjectURL(r.thumb);showThumb(l.id)}else l.thumb=false;
-  save()}}finally{thumbBusy=false}
+  save(l)}}finally{thumbBusy=false}
  if(n&&$('mLib').classList.contains('open'))renderLib();
 }
 function showThumb(id){const th=$('libList').querySelector(`[data-open="${CSS.escape(id)}"] .th`);if(th&&!th.querySelector('img')){const i=new Image();i.alt='';i.src=thumbUrls[id];th.insertBefore(i,th.children[1]||null)}}
@@ -756,7 +760,7 @@ async function openLesson(){
 function attach(b,l){
  if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=URL.createObjectURL(b);media.src=blobUrl;media.defaultPlaybackRate=media.playbackRate=S.set.rate;
  if(l.video){vel.src=blobUrl;vel.addEventListener('loadeddata',()=>syncPic(true),{once:true})}
- media.addEventListener('loadedmetadata',()=>{if(l.cues[idx])media.currentTime=l.cues[idx].start+0.001;drawTL();if(isFinite(media.duration)&&media.duration>0&&Math.round(media.duration)!==l.duration){l.duration=Math.round(media.duration);save()}},{once:true});
+ media.addEventListener('loadedmetadata',()=>{if(l.cues[idx])media.currentTime=l.cues[idx].start+0.001;drawTL();if(isFinite(media.duration)&&media.duration>0&&Math.round(media.duration)!==l.duration){l.duration=Math.round(media.duration);save(l)}},{once:true});
 }
 
 // ---- phones: the study panel is a sheet ----
@@ -787,7 +791,7 @@ function applyJob(l,r){
  if(r?.lang&&(!l.lang||l.lang==='auto'))l.lang=normLang(r.lang);
  if(r?.cues){const marks=l.cues.filter(c=>c.bm&&typeof c.start==='number').map(c=>[c.start,c.bmAt]);l.cues=joinCues(r.cues);
   for(const [t,at] of marks){const n=l.cues.find(c=>t>=c.start-0.3&&t<c.end)||l.cues.reduce((a,c)=>Math.abs(c.start-t)<Math.abs(a.start-t)?c:a,l.cues[0]);if(n){n.bm=true;n.bmAt=at}}l.capt=r.engine||'gemini';if(!wasLive)l.pos=0}
- delete l.job;save();
+ delete l.job;save(l);
  populateSel();
  if(cur){if(!wasLive)idx=0;idx=Math.max(0,Math.min(idx,l.cues.length-1));renderTx();drawTL();renderStudy();renderLbar()}
  if(r?.cues){toast(`“${l.title}” is transcribed: ${l.cues.length} lines.`);autoTranslate(l)}
@@ -1005,7 +1009,7 @@ async function transcribe(l,blob){
  if(!blob){try{blob=await getBlob(l.id)}catch(e){}if(!blob)return toast('This lesson’s file isn’t on this device any more.')}
  const ac=new AbortController();jobs[l.id]=ac;
  l.job={state:'transcribing',label:'Starting',progress:0,live:!l.cues.length};
- const upd=()=>{save();if(l===L())renderLbar()};upd();
+ const upd=()=>{save(l);if(l===L())renderLbar()};upd();
  const raw=[];
  const o={lang:l.lang&&l.lang!=='auto'?l.lang.split('-')[0]:'',total:l.duration||(l===L()&&isFinite(media.duration)?media.duration:0)||0,signal:ac.signal,
   onStep:s=>{if(l.job){l.job.label=s;l.job.progress=0;upd()}},
@@ -1022,7 +1026,7 @@ async function translateLine(){
  try{
   const r=await sample(EchoPrompts.translateLine({LN:langName(l.lang),N:S.set.native,text:c.text}),{job:'tr'});c.tr=r.text.trim();
   c.trl=S.set.native;
-  save();renderTx();if(L()===l&&l.cues[idx]===c){$('sTr').textContent=c.tr;renderFTr()}
+  save(l);renderTx();if(L()===l&&l.cues[idx]===c){$('sTr').textContent=c.tr;renderFTr()}
  }catch(e){aiErr(e)}
  b.disabled=false;b.textContent=c.tr?'Translate again':'Translate';
 }
@@ -1044,7 +1048,7 @@ async function explainLine(){
  const LN=langName(l.lang),N=S.set.native;
  try{
   const r=await sample(EchoPrompts.explainLine({LN,N,text:c.text,who:c.who}),{onText:({text})=>{if(l.cues[idx]===c){box.innerHTML='<div class="md">'+md(splitQ(text).text)+'</div>'}}});
-  const sp=splitQ(r.text.trim());c.ex=sp.text;c.exQ=sp.qs.slice(0,4);save();if(l.cues[idx]===c)renderEx(c);
+  const sp=splitQ(r.text.trim());c.ex=sp.text;c.exQ=sp.qs.slice(0,4);save(l);if(l.cues[idx]===c)renderEx(c);
  }catch(e){
   if(l.cues[idx]===c)renderEx(c,e?.message||'No answer came back. Try again.');
  }
@@ -1080,11 +1084,11 @@ async function translateLesson(l,{force=false,quiet=false}={}){
    if(!S.lessons.includes(l)||S.set.native!==native)break; // lesson deleted or language changed: stop
    const part=todo.slice(s,s+N);
    await trBatch(part,l,native);
-   p.done+=part.length;save();
+   p.done+=part.length;save(l);
    if(l===L()){renderTx();trButton();const c=l.cues[idx];if(c)$('sTr').textContent=c.tr||''}
   }
   if(!quiet&&p.done)toast(`“${l.title}”: ${p.done} lines translated.`);
- }catch(e){aiErr(e)}
+ }catch(e){save(l);aiErr(e)} // part of the batch may be translated
  finally{trBusy.delete(l.id);trButton();if(l===L())renderStudy()}
 }
 // called whenever a lesson opens or gets its transcript, and when a translator becomes available
@@ -1304,7 +1308,7 @@ $('bBms').onclick=()=>{renderBms();$('mBms').classList.add('open');$('bmClose').
 $('bmClose').onclick=()=>$('mBms').classList.remove('open');
 $('bmList').onclick=async e=>{
  const g=e.target.closest('[data-go]'),r=e.target.closest('[data-rm]');
- if(r){const l=S.lessons.find(x=>x.id===r.dataset.rm),c=l?.cues[+r.dataset.i];if(c){delete c.bm;delete c.bmAt;save();renderBms();if(l===L()){renderTx();syncBm()}}return}
+ if(r){const l=S.lessons.find(x=>x.id===r.dataset.rm),c=l?.cues[+r.dataset.i];if(c){delete c.bm;delete c.bmAt;save(l);renderBms();if(l===L()){renderTx();syncBm()}}return}
  if(g){const l=S.lessons.find(x=>x.id===g.dataset.go),i=+g.dataset.i;if(!l)return;$('mBms').classList.remove('open');
   if(l!==L()){l.pos=i;S.cur=l.id;save();await openLesson()}else go(i)}
 };
@@ -1357,7 +1361,7 @@ $('fCreate').onclick=async()=>{
   sharedFile=null;
   transcribe(l,mf);
   probeMedia(mf,l.video).then(async r=>{if(!S.lessons.includes(l))return;if(r.duration)l.duration=r.duration;
-   if(r.thumb){try{await putBlob('thumb:'+l.id,r.thumb);l.thumb=true;thumbUrls[l.id]=URL.createObjectURL(r.thumb)}catch(e){}}else if(l.video)l.thumb=false;save();if($('mLib').classList.contains('open'))renderLib()});
+   if(r.thumb){try{await putBlob('thumb:'+l.id,r.thumb);l.thumb=true;thumbUrls[l.id]=URL.createObjectURL(r.thumb)}catch(e){}}else if(l.video)l.thumb=false;save(l);if($('mLib').classList.contains('open'))renderLib()});
  }finally{$('fCreate').disabled=false;$('fCreate').textContent='Create lesson'}
 };
 // modals close on backdrop / Escape
@@ -1379,7 +1383,7 @@ addEventListener('keydown',e=>{
 // a transcription runs in this page: one cut short by closing the page has to be started again
 for(const l of S.lessons){delete l.dl;delete l.dlErr;delete l.wantTx}
 for(const l of S.lessons)if(l.job&&!['done','error'].includes(l.job.state))l.job={state:'error',error:'The transcription stopped when the page closed. Tap Transcribe to start again.'};
-save();
+save(...S.lessons);
 openLesson();
 pickAI();
 addEventListener('online',()=>{renderLbar();autoTranslate();toast('Back online.')});
@@ -1389,7 +1393,7 @@ if('serviceWorker' in navigator&&window.isSecureContext&&/^https?:$/.test(locati
 takeShared();
 // speech scoring: the browser's own speech recognition, where it has one
 dict=webDictation();if(dict){wireDict();renderStudy()}
-}
+})().catch(e=>reportError(e)); // shown by the handler above
 </script>
 </body>
 </html>
