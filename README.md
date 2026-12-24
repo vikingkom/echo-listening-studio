@@ -26,12 +26,12 @@ On Android, once Echo is installed, it appears in the **Share** menu of other ap
 
 - **Lessons:** add an audio or video file. It stays on the device and plays offline. Gemini gets a copy to transcribe, which Echo deletes from Gemini afterwards; with Groq chosen, Groq gets the audio instead.
 - **When a lesson is created:** it is transcribed, then every line is translated into your "Explain in" language. Both are kept on the device. With **Translation** on, the current line shows its translation.
-- **Tap a word** for its meaning in that sentence, and save it to **Words** (Copy all pastes into a spreadsheet or flashcard app).
+- **Tap a word** for its meaning in that sentence, and save it to **Words** (Copy all pastes into a spreadsheet or flashcard app). For German, Echo checks the gender, plural and verb forms in the German Wiktionary and links to the entry; only the word itself is sent there. Forms it can't check are the AI's own.
 - **Explain panel:** tap a word for its meaning; Translate, Explain (grammar, idioms), Edit line, a speech-scoring drill (where the browser has speech recognition, such as Chrome or Safari) and a writing drill. On a phone it opens with **Explain**, or by tapping a word. Line times and the timeline bar can each be turned on in Settings.
 - **Settings:**
   - **AI models:** one choice per job, changeable at any time.
     - Transcription: Gemini Transcribe (the default; Flash when that isn't available), Whisper Turbo on Groq, or Whisper Large on Groq.
-    - Translation, word lookup, explanations and questions: Gemini Flash-Lite (fast, the default) or Flash (more careful, slower), or GPT-OSS 120B, GPT-OSS 20B or Qwen 3.8 27B on Groq. Echo also lists any other text models your Groq account has. With only one of the two keys, that service does every job.
+    - Translation, word lookup, explanations and questions: Gemini Flash-Lite (fast, the default for translation and word lookup) or Flash (more careful, slower, the default for explanations and questions), or GPT-OSS 120B, GPT-OSS 20B or Qwen 3.8 27B on Groq. Echo also lists any other text models your Groq account has. With only one of the two keys, that service does every job.
 
 ## Offline
 
@@ -72,6 +72,7 @@ git push origin main; git push origin "$(git subtree split --prefix public main)
 - `public/store.js`: where lessons and saved words are kept (IndexedDB), and the one-time move from localStorage.
 - `public/prompts.js`: every prompt Echo sends to Gemini (transcription, translation, line and word explanations, follow-up questions).
 - `public/gemini.js`: the Gemini calls (streamed answers, file upload, transcription).
+- `public/dictionary.js`: checks German word forms in Wiktionary.
 - `public/groq.js`: Groq: transcription with Whisper (including cutting long files) and text answers.
 - `public/sw.js`: the service worker that keeps the app available offline.
 - `public/manifest.webmanifest` and the icons: for installing it on a phone.
