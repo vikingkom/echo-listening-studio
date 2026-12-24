@@ -125,9 +125,10 @@ a.btnlink:hover{background:var(--bg)}
 .md ul{padding-left:20px;display:grid;gap:4px}
 .md h4{font:700 15px/1.3 Outfit,system-ui,sans-serif;margin:6px 0 0;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .wsec{display:grid;gap:2px}
+.wdict{display:grid;gap:2px;font-size:15px}.wdict ol{margin:4px 0 0;padding-left:24px}.wdict li.on{font-weight:600}.wdict summary{cursor:pointer;color:var(--mute);font-size:14px;padding:4px 0}.wdict .src{font-size:12.5px}
 .wsyn{display:grid;gap:2px;font-size:15px}
 .wex ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:6px}.wex li{display:grid;gap:1px;padding-left:10px;border-left:3px solid var(--hot);font-size:15.5px;line-height:1.35}.wex li [lang]{font-weight:600}.wex li .tr{color:var(--ink);opacity:.8;font-size:15px}
-.wsyn b,.idiom b,.wex>b{font:700 13px/1.3 Outfit,system-ui,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+.wdict>div>b,.wsyn b,.idiom b,.wex>b{font:700 13px/1.3 Outfit,system-ui,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
 .idiom{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:var(--soft);border-left:3px solid var(--hot)}.idiom button{min-height:36px;flex:none}
 .wsec>b{font:700 13px/1.3 Outfit,system-ui,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .ask{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
@@ -1150,13 +1151,33 @@ function askBox(host,{chips,placeholder,prompt}){
 
 let curW=null;
 let lookupAC=null;
+// The tapped word in a dictionary (dictionary.js): checked forms, pronunciation, and the meaning that fits the sentence.
+// The card is already usable without it, so problems here stay quiet. A word saved in the meantime is corrected too.
+async function dictPart(o,r,q,head,signal){
+ const d=await EchoDict.look(o.lang,r);if(!d)return;
+ const en=d.from==='en',url=`https://${d.from}.wiktionary.org/wiki/${encodeURIComponent(d.word)}${en?'#German':''}`,link=t=>`<a href="${url}" target="_blank" rel="noopener">${t}</a>`;
+ const forms=x=>{if(x&&x!==o.lemma){o.lemma=x;if(S.vocab.includes(o))EchoStore.word(S,o)}};
+ const show=(ipa,html)=>{if(curW!==o)return;head();$('wHead').insertAdjacentHTML('beforeend',(ipa?` · ${esc(ipa)}`:'')+(html?'':' · '+link('Wiktionary')));$('wDict').innerHTML=html};
+ forms(d.lemma);
+ const list=d.senses;if(!list.length)return show('','');
+ const card=(n,tr)=>{ // n: the meaning that fits, from 1; 0: not known
+  const all=`<ol>${list.map((x,k)=>`<li${k===n-1?' class="on"':''}>${esc(x.d)}</li>`).join('')}</ol>`,rest=list.length-(n?1:0);
+  show((n?list[n-1].e.ipa:'')||d.ipa,`<div class="wdict"><div><b>Dictionary</b> ${n?esc(list[n-1].d)+(tr?` <span class="hint">(${esc(tr)})</span>`:''):''}</div>${rest?`<details><summary>${list.length} meaning${list.length>1?'s':''}</summary>${all}</details>`:''}<div class="hint src">${link('Wiktionary')} via <a href="https://freedictionaryapi.com" target="_blank" rel="noopener">FreeDictionaryAPI.com</a>, CC BY-SA 4.0</div></div>`)};
+ card(0);
+ try{
+  const a=await sample.json(EchoPrompts.pickSense({...q,base:d.word,meaning:o.meaning,senses:list.map(x=>x.d)}),{job:'word',cache:true,signal});
+  const n=Math.trunc(+a?.sense)||0;if(n<1||n>list.length)return;
+  forms(EchoDict.write(list[n-1].e,String(r.lemma||''))); // the entry of that meaning: die Bank, Bänke or Banken
+  card(n,q.N==='English'?'':String(a.tr||'').trim());
+ }catch(e){}
+}
 async function lookup(w,i,k){
  const l=L(),c=l.cues[i];
  $('sLine').querySelectorAll('.w.sel').forEach(x=>x.classList.remove('sel'));
  const sw=k!=null?$('sLine').querySelectorAll('.w')[k]:null;if(sw)sw.classList.add('sel');
  const o={id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,lemma:'',pos:'',meaning:'',note:'',sentence:c.text,lang:l.lang,lesson:l.title,added:Date.now()};curW=o;
  const box=$('word');box.hidden=false;openSheet();requestAnimationFrame(()=>{const st=$('study');if(phone())st.scrollTop=0;else box.scrollIntoView({block:'nearest',behavior:'smooth'})});
- box.innerHTML=`<div class="wh"><h3 lang="${esc(l.lang)}">${esc(w)}</h3><button id="wSay" aria-label="Hear the word"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Hear</button></div><div id="wHead" class="hint"></div><div id="wMean" style="font-weight:600"></div><div id="wSyn" class="wsyn"></div><div id="wIdiom"></div><div id="wEx" class="wex"></div><div id="wInfo" class="md"></div><div id="wAsk"></div><div class="btns"><button id="wSave" class="pri">Save word</button><button id="wX">Close</button></div>`;
+ box.innerHTML=`<div class="wh"><h3 lang="${esc(l.lang)}">${esc(w)}</h3><button id="wSay" aria-label="Hear the word"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Hear</button></div><div id="wHead" class="hint"></div><div id="wMean" style="font-weight:600"></div><div id="wDict"></div><div id="wSyn" class="wsyn"></div><div id="wIdiom"></div><div id="wEx" class="wex"></div><div id="wInfo" class="md"></div><div id="wAsk"></div><div class="btns"><button id="wSave" class="pri">Save word</button><button id="wX">Close</button></div>`;
  $('wHead').innerHTML=sample?'Looking it up…':'Meanings need a Gemini or Groq key: <button class="linkish" data-a="set">add one</button>. You can still save the word with its sentence.';
  if(S.vocab.some(v=>v.lang===l.lang&&v.word.toLowerCase()===w.toLowerCase())){$('wSave').textContent='Saved';$('wSave').disabled=true}
  if(!sample)return;
@@ -1171,9 +1192,7 @@ async function lookup(w,i,k){
   const syn=lst(r?.synonyms),ant=lst(r?.antonyms);
   o.note=[o.form,o.partners,o.grammar].filter(Boolean).join(' ');
   const head=()=>{$('wHead').textContent=[o.lemma&&o.lemma.toLowerCase()!==w.toLowerCase()?o.lemma:'',o.pos].filter(Boolean).join(' · ')};head();
-  // gender, plural and verb forms checked in Wiktionary; a word saved in the meantime is corrected too
-  EchoDict.lemma(l.lang,r).then(x=>{if(!x)return;o.lemma=x;if(S.vocab.includes(o))EchoStore.word(S,o);
-   if(curW===o){head();$('wHead').insertAdjacentHTML('beforeend',` · <a href="https://de.wiktionary.org/wiki/${encodeURIComponent(String(r.base).trim())}" target="_blank" rel="noopener">Wiktionary</a>`)}});
+  dictPart(o,r,{LN,N,word:w,text:c.text,...near(l,i)},head,lookupAC.signal);
   if(o.parts&&/…|\.\.\./.test(o.parts)){ // a split verb: show it whole and mark its other part in the sentence
    box.querySelector('.wh h3').textContent=o.parts.replace(/\.\.\./g,'…');
    o.word=o.parts.replace(/\.\.\./g,'…');

@@ -66,6 +66,14 @@ Return only JSON:
  "prepositions": "its usual prepositions in shorthand, e.g. 'über + Akk (about); auf + Akk (look forward to)'. Empty string if none",
  "explore": ["three short follow-up questions the learner could ask next about this word, in ${N}"]}`;
 
+  // Which of a dictionary's meanings fits the tapped word here. Answer: JSON; "tr" is only asked for when the learner's language isn't English.
+  P.pickSense = ({ LN, N, word, text, before, after, base, meaning, senses }) => `In the ${LN} sentence "${text}", a learner tapped "${word}" (dictionary form: ${base}; meaning here, probably: ${meaning}).${around(before, after)}
+
+A dictionary lists these meanings of "${base}":
+${senses.map((s, i) => `${i + 1}. ${s}`).join('\n')}
+
+Which one is meant in this sentence? Judge by the sentence itself. Return only JSON: {"sense": the number of the best match, or 0 if none of them fits${N === 'English' ? '' : `, "tr": "that dictionary meaning translated into ${N}, short; empty string if 0"`}}`;
+
   // A follow-up question about the tapped word.
   P.wordQuestion = ({ LN, N, text, info, history, question }) => `You are a friendly ${LN} teacher helping a learner whose language is ${N}. Sentence: "${text}". ${info}${hist(history)}
 

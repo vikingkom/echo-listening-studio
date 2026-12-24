@@ -1,11 +1,11 @@
 // Echo's service worker: keeps the app on the device, so it opens and plays saved lessons offline.
 // - The app's own files: network first (updates arrive at once), the saved copy when offline.
 // - Google Fonts: saved the first time.
-// Lesson files themselves live in IndexedDB (the page handles them); Gemini and Groq calls always go to the network.
+// Lesson files themselves live in IndexedDB (the page handles them); Gemini, Groq and dictionary calls always go to the network.
 // Files shared to Echo from other apps (Android: Share > Echo) arrive here as a POST to ./share;
 // the file is kept in the 'echo-share' cache and Echo opens with ?shared=1 to turn it into a lesson.
 // Paths are relative to where Echo is served ("/<repo>/" on GitHub Pages).
-const SHELL = 'echo-shell-v19', FONTS = 'echo-fonts', SHARE = 'echo-share';
+const SHELL = 'echo-shell-v20', FONTS = 'echo-fonts', SHARE = 'echo-share';
 const ROOT = new URL('./', self.location).pathname;
 const SHELL_FILES = ['', 'manifest.webmanifest', 'store.js', 'prompts.js', 'gemini.js', 'groq.js', 'dictionary.js', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map(f => ROOT + f);
 
