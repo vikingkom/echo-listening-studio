@@ -126,6 +126,7 @@ a.btnlink:hover{background:var(--bg)}
 .md h4{font:700 15px/1.3 Outfit,system-ui,sans-serif;margin:6px 0 0;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .wsec{display:grid;gap:2px}
 .wdict{display:grid;gap:2px;font-size:15px}.wdict ol{margin:4px 0 0;padding-left:24px}.wdict li.on{font-weight:600}.wdict summary{cursor:pointer;color:var(--mute);font-size:14px;padding:4px 0}.wdict .src{font-size:12.5px}
+.wtab{border-collapse:collapse;font-size:14.5px;margin:4px 0}.wtab th{font-weight:600;color:var(--mute);font-size:13px;text-align:left}.wtab th,.wtab td{padding:3px 12px 3px 0;vertical-align:top}.wtab td.on{font-weight:700;background:var(--soft);box-shadow:0 0 0 2px var(--hot);border-radius:4px;padding:3px 6px}.wtabs{overflow-x:auto}.wtabs summary{cursor:pointer;color:var(--mute);font-size:14px;padding:4px 0}
 .wsyn{display:grid;gap:2px;font-size:15px}
 .wex ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:6px}.wex li{display:grid;gap:1px;padding-left:10px;border-left:3px solid var(--hot);font-size:15.5px;line-height:1.35}.wex li [lang]{font-weight:600}.wex li .tr{color:var(--ink);opacity:.8;font-size:15px}
 .wdict>div>b,.wsyn b,.idiom b,.wex>b{font:700 13px/1.3 Outfit,system-ui,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
@@ -909,6 +910,8 @@ function readJson(prompt,text){
  const bad={message:'The answer didn’t come in the expected format. Try again.',format:true};
  const s=text.replace(/^[\s\S]*?```(?:json)?\s*|```[\s\S]*$/g,'').trim();
  let v;try{v=JSON.parse(s)}catch(e){const m=s.match(/[\[{][\s\S]*[\]}]/);if(!m)throw bad;try{v=JSON.parse(m[0])}catch(e){throw bad}}
+ // asked for one object but got it in a list: take it out
+ if(!/JSON array/.test(prompt)&&Array.isArray(v)&&v.length&&v[0]&&typeof v[0]==='object')v=v[0];
  // asked for an array but got {"translations": [...]}: unwrap it
  if(/JSON array/.test(prompt)&&!Array.isArray(v)&&v&&typeof v==='object'){const a=Object.values(v).find(Array.isArray);if(a)v=a}
  return v;
@@ -1151,33 +1154,97 @@ function askBox(host,{chips,placeholder,prompt}){
 
 let curW=null;
 let lookupAC=null;
-// The tapped word in a dictionary (dictionary.js): checked forms, pronunciation, and the meaning that fits the sentence.
-// The card is already usable without it, so problems here stay quiet. A word saved in the meantime is corrected too.
-async function dictPart(o,r,q,head,signal){
- const d=await EchoDict.look(o.lang,r);if(!d)return;
- const en=d.from==='en',url=`https://${d.from}.wiktionary.org/wiki/${encodeURIComponent(d.word)}${en?'#German':''}`,link=t=>`<a href="${url}" target="_blank" rel="noopener">${t}</a>`;
- const forms=x=>{if(x&&x!==o.lemma){o.lemma=x;if(S.vocab.includes(o))EchoStore.word(S,o)}};
- const show=(ipa,html)=>{if(curW!==o)return;head();$('wHead').insertAdjacentHTML('beforeend',(ipa?` · ${esc(ipa)}`:'')+(html?'':' · '+link('Wiktionary')));$('wDict').innerHTML=html};
- forms(d.lemma);
- const list=d.senses;if(!list.length)return show('','');
- const card=(n,tr)=>{ // n: the meaning that fits, from 1; 0: not known
-  const all=`<ol>${list.map((x,k)=>`<li${k===n-1?' class="on"':''}>${esc(x.d)}</li>`).join('')}</ol>`,rest=list.length-(n?1:0);
-  show((n?list[n-1].e.ipa:'')||d.ipa,`<div class="wdict"><div><b>Dictionary</b> ${n?esc(list[n-1].d)+(tr?` <span class="hint">(${esc(tr)})</span>`:''):''}</div>${rest?`<details><summary>${list.length} meaning${list.length>1?'s':''}</summary>${all}</details>`:''}<div class="hint src">${link('Wiktionary')} via <a href="https://freedictionaryapi.com" target="_blank" rel="noopener">FreeDictionaryAPI.com</a>, CC BY-SA 4.0</div></div>`)};
- card(0);
- try{
-  const a=await sample.json(EchoPrompts.pickSense({...q,base:d.word,meaning:o.meaning,senses:list.map(x=>x.d)}),{job:'word',cache:true,signal});
-  const n=Math.trunc(+a?.sense)||0;if(n<1||n>list.length)return;
-  forms(EchoDict.write(list[n-1].e,String(r.lemma||''))); // the entry of that meaning: die Bank, Bänke or Banken
-  card(n,q.N==='English'?'':String(a.tr||'').trim());
- }catch(e){}
+// ---- German words: a card per kind of word ----
+// 1. the AI says which word it is (EchoPrompts.identify), 2. the dictionary (dictionary.js) gives its meanings and forms,
+// 3. a prompt for that kind of word (EchoPrompts.details) explains it here and picks the dictionary meaning that fits.
+const POS={verb:'Verb',noun:'Nomen',preposition:'Präp.',adjective:'Adj.',adverb:'Adv.',pronoun:'Pron.',article:'Artikel',conjunction:'Konj.',particle:'Partikel',number:'Zahl',name:'Name'};
+const caseOf=r=>[r.case&&r.case+'.',r.number].filter(Boolean).join(' '),why=(a,b)=>[a,b].filter(Boolean).join(': ');
+// the rows of each card: r is the AI's answer, e the dictionary entry (may be null)
+const CARDS={
+ verb:(r,e,o)=>[['In this sentence',r.form],['Pattern',r.pattern],['Here with',r.partners],
+  ['Reflexive',/^(Akk|Dat)/.test(r.reflexive)?why('sich in '+r.reflexive,r.reflexiveNote):''],
+  ['Type',[e?.er?/ /.test(e.er)?'separable':'':/…/.test(o.parts)?'separable':'',/^(hat|ist)$/.test(r.aux)?'perfect with '+(r.aux==='hat'?'haben':'sein'):''].filter(Boolean).join(', ')],['Grammar',r.grammar]],
+ noun:(r,e)=>[['In this sentence',why(caseOf(r),r.why)],['Compound',r.compound],['Goes with',r.partners],
+  ['Declension',e?.cases&&e.art.join()==='der'&&e.cases.Akk[0]&&e.cases.Akk[0]!==e.cases.Nom[0]?`n-declension: den ${e.cases.Akk[0]}, dem ${e.cases.Dat[0]}`:''],['Grammar',r.grammar]],
+ preposition:r=>[['In this sentence',why(r.phrase,why(r.case&&r.case+'.',r.why))],['Takes',r.takes],['Joined',r.contraction],['Belongs to',r.belongs],['With the other case',r.contrast],['Grammar',r.grammar]],
+ adjective:(r,e)=>[['In this sentence',r.form],['Describes',r.partners],['Comparison',e?.comp?.join(', ')],['Goes with',r.prepositions],['Grammar',r.grammar]],
+ adverb:(r,e)=>[['Tells',r.kind],['Position',r.position],['Comparison',r.comparison],['Don’t confuse',r.contrast],['Grammar',r.grammar]],
+ pronoun:r=>[['Kind',r.kind],['Stands for',r.refers],['In this sentence',why(caseOf(r),r.why)],['Grammar',r.grammar]],
+ article:r=>[['Kind',r.kind],['Goes with',r.noun],['In this sentence',why(caseOf(r),r.why)],['Grammar',r.grammar]],
+ conjunction:r=>[['Kind',r.kind],['Word order',r.order],['Expresses',r.joins],['Don’t confuse',r.contrast],['Grammar',r.grammar]],
+ particle:r=>[['Adds',r.tone],['Without it',why(r.without,r.effect)],['Grammar',r.grammar]],
+ other:r=>[['In this sentence',r.form],['Goes with',r.partners],['Grammar',r.grammar],['Prepositions',r.prepositions]]
+};
+const tab=(cols,rows,on)=>`<table class="wtab"><tr>${cols.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${rows.map((r,i)=>`<tr>${r.map((x,k)=>k?`<td lang="de"${on?.(i,k)?' class="on"':''}>${esc(x||'–')}</td>`:`<th>${esc(x)}</th>`).join('')}</tr>`).join('')}</table>`;
+const fold=(t,html)=>`<details><summary>${t}</summary>${html}</details>`;
+const CASE=['Nom','Akk','Dat','Gen'];
+// the table under a card; the form used in the sentence is marked
+function wordTable(kind,r,e,base){
+ const ci=CASE.indexOf(String(r?.case||'').slice(0,3));
+ if(kind==='noun'&&e?.cases){
+  const der={der:['der','den','dem','des'],die:['die','die','der','der'],das:['das','das','dem','des']},pl=['die','die','den','der'],a=i=>uniqJoin(e.art.map(x=>der[x][i]));
+  return tab(['','Singular','Plural'],CASE.map((c,i)=>[c,e.cases[c][0]&&e.art.length?a(i)+' '+e.cases[c][0]:'',e.cases[c][1]&&pl[i]+' '+e.cases[c][1]]),(i,k)=>i===ci&&(r.number==='Pl'?k===2:r.number==='Sg'&&k===1));
+ }
+ if(kind==='verb'&&e?.conj){
+  const c=e.conj,rf={Akk:['mich','dich','sich','uns','euch','sich'],Dat:['mir','dir','sich','uns','euch','sich']}[String(r?.reflexive||'').slice(0,3)];
+  const f=(x,p)=>!rf||!x?x:x.split(' / ').map(y=>y.replace(/^\S+/,m=>m+' '+rf[p])).join(' / '),aux=/^(hat|ist)$/.test(r?.aux)?r.aux:e.aux.join('/');
+  return fold('Conjugation',tab(['','Präsens','Präteritum'],['ich','du','er/sie/es','wir','ihr','sie/Sie'].map((p,i)=>[p,f(c.pres[i],i),f(c.past[i],i)]))
+   +tab(['',''],[['Perfekt',`er ${aux} ${rf?'sich ':''}${e.part}`],['Konjunktiv II',`ich ${f(c.k2,0)}`],['Imperativ',[f(c.imp[0],1),f(c.imp[1],4)].filter(Boolean).map(x=>x+'!').join(' · ')]]));
+ }
+ const t=(kind==='pronoun'||kind==='article')&&EchoDict.table(kind,r?.kind,base);if(!t)return'';
+ if(t.cols[0]!=='m')return fold(r.kind==='reflexive'?'Reflexive pronouns':'Personal pronouns',tab(t.cols,t.rows));
+ return tab([''].concat(t.cols),t.rows,(i,k)=>i===ci&&t.cols[k-1]===r?.gender);
 }
+const uniqJoin=a=>[...new Set(a)].join('/');
+// Steps 2 and 3. The card is already usable without them: without the dictionary the AI's forms stay, without step 3
+// there is only the dictionary. A word saved in the meantime is updated too.
+// first: step 1's answer; ui: {head, extras, info} from lookup()
+async function germanCard(o,first,q,ui,signal){
+ let type=CARDS[first.type]?first.type:'other',d=null,late=false,sent=[],r=null;
+ const keep=()=>{if(S.vocab.includes(o))EchoStore.word(S,o)};
+ const at=()=>{const n=Math.trunc(+r?.sense)||0;return n>0&&n<=sent.length?n:0}; // the meaning that fits, from 1; 0: not known
+ const entry=()=>at()?sent[at()-1].e:d?.e||null;
+ const forms=()=>{ // checked forms, of the entry of that meaning: die Bank, Bänke or Banken
+  if(!d)return;const e=entry(),ai=String(first.lemma||'').replace(/(^|\s)sich(\s*\((Akk|Dat)\.?\))?(?=\s)/gi,' ').trim(),rf=/^(Akk|Dat)/.exec(r?.reflexive||'')?.[1],aux=/^(hat|ist)$/.test(r?.aux)?r.aux:'';
+  const l=rf?`sich (${rf}) ${ai}`:!r&&/^sich\s/i.test(first.lemma||'')?first.lemma:aux?ai.replace(/\b(hat|ist)(\/(hat|ist))?\b/g,aux):ai;
+  const x=(e&&EchoDict.write(e,l))||d.lemma;if(x)o.lemma=x;
+ };
+ const draw=()=>{
+  forms();keep();if(curW!==o)return;
+  const url=d&&`https://${d.from}.wiktionary.org/wiki/${encodeURIComponent(d.word)}${d.from==='en'?'#German':''}`,link=`<a href="${url}" target="_blank" rel="noopener">Wiktionary</a>`,list=d?.senses||[],n=at(),e=entry();
+  const ipa=e?.ipa||d?.ipa||'';ui.head((ipa?` · ${esc(ipa)}`:'')+(d&&!list.length?' · '+link:''));
+  if(list.length){
+   const tr=n&&q.N!=='English'?String(r.tr||'').trim():'',all=`<ol>${list.map((x,k)=>`<li${k===n-1?' class="on"':''}>${esc(x.d)}</li>`).join('')}</ol>`;
+   $('wDict').innerHTML=`<div class="wdict"><div><b>Dictionary</b> ${n?esc(list[n-1].d)+(tr?` <span class="hint">(${esc(tr)})</span>`:''):''}</div>${list.length>(n?1:0)?`<details><summary>${list.length} meaning${list.length>1?'s':''}</summary>${all}</details>`:''}<div class="hint src">${link} via <a href="https://freedictionaryapi.com" target="_blank" rel="noopener">FreeDictionaryAPI.com</a>, CC BY-SA 4.0</div></div>`;
+  }
+  if(r)ui.info(CARDS[type](r,e,o));
+  $('wTab').innerHTML=r?wordTable(type,r,e,first.base):'';
+ };
+ $('wInfo').innerHTML='<p class="hint" style="margin:0">Details…</p>';
+ const look=EchoDict.look(o.lang,{...first,pos:type==='other'?'':type}).then(x=>{d=x;if(!late)sent=x?.senses||[];draw()});
+ await Promise.race([look,new Promise(f=>setTimeout(f,3000))]);late=true; // a slow dictionary doesn't hold up the rest
+ if(d&&!d.typed)type='other'; // the dictionary has the word, but not as this kind of word: the general card is safer
+ try{
+  r=await sample.json(EchoPrompts.details({...q,type,base:d?.word||first.base,lemma:o.lemma,meaning:o.meaning,role:String(first.role||''),senses:sent.map(x=>x.d)}),{job:'word',cache:true,signal});
+  for(const k in r)if(typeof r[k]==='string')r[k]=r[k].trim();
+  if(type==='noun'||type==='pronoun'||type==='article'||type==='preposition')r.case=(/Nom|Akk|Dat|Gen/i.exec(r.case||'')||[''])[0];
+  if(type==='noun'){ // the article right before the noun settles singular or plural: den Studenten is Akk. Sg. or Dat. Pl.
+   const t=q.text.match(/\p{L}+/gu)||[],a=(t[t.indexOf(q.word)-1]||'').toLowerCase();
+   if(/^(dem|des|das|(m|d|s|k)?ein(e[mns])?)$/.test(a))r.number='Sg';else if(a==='den'&&/Akk|Dat/.test(r.case))r.number=r.case==='Akk'?'Sg':'Pl';
+  }
+  const rows=CARDS[type](r,entry(),o).filter(x=>x[1]);
+  o.form=String(r.form||why(caseOf(r),r.why)||'');o.note=rows.map(([h,t])=>h==='In this sentence'?t:`${h}: ${t}`).join('; ');
+  if(curW===o)ui.extras(r);draw();
+ }catch(e){if(curW===o)$('wInfo').innerHTML=e?.aborted?'':`<p class="hint" style="margin:0">The details didn’t load. ${esc(e?.message||'')}</p>`}
+}
+const isGerman=lang=>/^de\b/i.test(lang||'');
 async function lookup(w,i,k){
  const l=L(),c=l.cues[i];
  $('sLine').querySelectorAll('.w.sel').forEach(x=>x.classList.remove('sel'));
  const sw=k!=null?$('sLine').querySelectorAll('.w')[k]:null;if(sw)sw.classList.add('sel');
  const o={id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,lemma:'',pos:'',meaning:'',note:'',sentence:c.text,lang:l.lang,lesson:l.title,added:Date.now()};curW=o;
  const box=$('word');box.hidden=false;openSheet();requestAnimationFrame(()=>{const st=$('study');if(phone())st.scrollTop=0;else box.scrollIntoView({block:'nearest',behavior:'smooth'})});
- box.innerHTML=`<div class="wh"><h3 lang="${esc(l.lang)}">${esc(w)}</h3><button id="wSay" aria-label="Hear the word"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Hear</button></div><div id="wHead" class="hint"></div><div id="wMean" style="font-weight:600"></div><div id="wDict"></div><div id="wSyn" class="wsyn"></div><div id="wIdiom"></div><div id="wEx" class="wex"></div><div id="wInfo" class="md"></div><div id="wAsk"></div><div class="btns"><button id="wSave" class="pri">Save word</button><button id="wX">Close</button></div>`;
+ box.innerHTML=`<div class="wh"><h3 lang="${esc(l.lang)}">${esc(w)}</h3><button id="wSay" aria-label="Hear the word"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>Hear</button></div><div id="wHead" class="hint"></div><div id="wMean" style="font-weight:600"></div><div id="wDict"></div><div id="wSyn" class="wsyn"></div><div id="wIdiom"></div><div id="wEx" class="wex"></div><div id="wInfo" class="md"></div><div id="wTab" class="wtabs"></div><div id="wAsk"></div><div class="btns"><button id="wSave" class="pri">Save word</button><button id="wX">Close</button></div>`;
  $('wHead').innerHTML=sample?'Looking it up…':'Meanings need a Gemini or Groq key: <button class="linkish" data-a="set">add one</button>. You can still save the word with its sentence.';
  if(S.vocab.some(v=>v.lang===l.lang&&v.word.toLowerCase()===w.toLowerCase())){$('wSave').textContent='Saved';$('wSave').disabled=true}
  if(!sample)return;
@@ -1185,37 +1252,43 @@ async function lookup(w,i,k){
  try{
   const LN=langName(l.lang),N=S.set.native;
   lookupAC?.abort();lookupAC=new AbortController();
-  const r=await sample.json(EchoPrompts.word({LN,N,word:w,text:c.text,...near(l,i)}),{job:'word',cache:true,signal:lookupAC.signal});
+  const q={LN,N,word:w,text:c.text,...near(l,i)},signal=lookupAC.signal,ask=p=>sample.json(p,{job:'word',cache:true,signal});
+  let first=isGerman(l.lang)?await ask(EchoPrompts.identify(q)):null;if(first?.base&&first.lemma)first=await EchoDict.join(w,c.text,first);else first=null; // other languages, or no usable answer: one general request
+  const r=first||await ask(EchoPrompts.word(q));
   if(curW!==o)return;
   for(const k of ['lemma','pos','meaning','form','partners','grammar','prepositions','parts'])o[k]=String(r?.[k]??'').trim();
-  const lst=v=>(Array.isArray(v)?v:String(v||'').split(/[,;]/)).map(x=>String(x).trim()).filter(Boolean);
-  const syn=lst(r?.synonyms),ant=lst(r?.antonyms);
-  o.note=[o.form,o.partners,o.grammar].filter(Boolean).join(' ');
-  const head=()=>{$('wHead').textContent=[o.lemma&&o.lemma.toLowerCase()!==w.toLowerCase()?o.lemma:'',o.pos].filter(Boolean).join(' · ')};head();
-  dictPart(o,r,{LN,N,word:w,text:c.text,...near(l,i)},head,lookupAC.signal);
+  const head=(more='')=>{$('wHead').innerHTML=esc([o.lemma&&o.lemma.toLowerCase()!==w.toLowerCase()?o.lemma:'',o.pos].filter(Boolean).join(' · '))+more};
+  if(first){o.pos=POS[first.type]||'';if(!/^(noun|verb)$/.test(first.type))o.lemma=o.lemma.replace(/\s*\(.*$/,'')}
+  head();$('wMean').textContent=o.meaning;
   if(o.parts&&/…|\.\.\./.test(o.parts)){ // a split verb: show it whole and mark its other part in the sentence
    box.querySelector('.wh h3').textContent=o.parts.replace(/\.\.\./g,'…');
    o.word=o.parts.replace(/\.\.\./g,'…');
    const bits=o.parts.split(/…|\.\.\./).map(x=>x.trim().toLowerCase()).filter(Boolean),all=[...$('sLine').querySelectorAll('.w')];
    for(const b of bits){const m=all.filter(x=>x.dataset.w.toLowerCase()===b);const pick=m.length>1&&sw?m.sort((a,z)=>Math.abs(all.indexOf(a)-k)-Math.abs(all.indexOf(z)-k))[0]:m[0];if(pick&&pick!==sw)pick.classList.add('sel')}
   }
-  const exs=(Array.isArray(r?.examples)?r.examples:[]).map(x=>typeof x==='string'?{text:x,tr:''}:{text:String(x?.text||'').trim(),tr:String(x?.tr||'').trim()}).filter(x=>x.text).slice(0,4);
-  $('wEx').innerHTML=exs.length?`<b>Examples</b><ul>${exs.map(x=>`<li><span lang="${esc(l.lang)}">${esc(x.text)}</span>${x.tr?`<span class="tr">${esc(x.tr)}</span>`:''}</li>`).join('')}</ul>`:'';
-  $('wMean').textContent=o.meaning;
-  const wl=a=>a.map(x=>`<span lang="${esc(l.lang)}">${esc(x)}</span>`).join(', ');
-  $('wSyn').innerHTML=[['Syn.',syn],['Ant.',ant]].filter(x=>x[1].length).map(([h,a])=>`<div><b>${h}</b> ${wl(a)}</div>`).join('');
-  if(syn.length)o.note=['Syn.: '+syn.join(', '),o.note].join('. ');
-  const id=r?.idiom&&typeof r.idiom==='object'?{phrase:String(r.idiom.phrase||'').trim(),meaning:String(r.idiom.meaning||'').trim()}:null;
-  if(id?.phrase){
-   const got=()=>S.vocab.some(v=>v.lang===l.lang&&v.word.toLowerCase()===id.phrase.toLowerCase());
-   $('wIdiom').innerHTML=`<div class="idiom"><div><b>Idiom</b> <span lang="${esc(l.lang)}">${esc(id.phrase)}</span>${id.meaning?` — ${esc(id.meaning)}`:''}</div><button id="wSaveId">${got()?'Saved':'Save idiom'}</button></div>`;
-   $('wSaveId').disabled=got();
-   $('wSaveId').onclick=()=>{if(got())return;S.vocab.push({id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:id.phrase,lemma:'',pos:'idiom',meaning:id.meaning,note:'',sentence:c.text,lang:l.lang,lesson:l.title,added:Date.now()});save();syncToggles();$('wSaveId').textContent='Saved';$('wSaveId').disabled=true;toast('Idiom saved to your words.')};
-  }
-  $('wInfo').innerHTML=[['In this sentence',o.form],['Goes with',o.partners],['Grammar',o.grammar],['Prepositions',o.prepositions]].filter(x=>x[1]).map(([h,t])=>`<div class="wsec"><b>${h}</b><div>${t[0]==='@'?t.slice(1):md(t).replace(/^<p>|<\/p>$/g,'')}</div></div>`).join('');
-  const info=()=>`Word: "${w}" (${[o.lemma,o.pos].filter(Boolean).join(', ')}), meaning here: ${o.meaning}.`;
-  askBox($('wAsk'),{chips:[EchoPrompts.moreWordExamples,...(Array.isArray(r?.explore)?r.explore.map(String):[])],placeholder:'Ask about this word…',
-   prompt:(q,h)=>EchoPrompts.wordQuestion({LN,N,text:c.text,info:info(),history:h,question:q})});
+  // what every card has: synonyms, idiom, examples, and the questions to ask next
+  const extras=r=>{
+   const lst=v=>(Array.isArray(v)?v:String(v||'').split(/[,;]/)).map(x=>String(x).trim()).filter(Boolean);
+   const syn=lst(r?.synonyms),ant=lst(r?.antonyms);
+   const exs=(Array.isArray(r?.examples)?r.examples:[]).map(x=>typeof x==='string'?{text:x,tr:''}:{text:String(x?.text||'').trim(),tr:String(x?.tr||'').trim()}).filter(x=>x.text).slice(0,4);
+   $('wEx').innerHTML=exs.length?`<b>Examples</b><ul>${exs.map(x=>`<li><span lang="${esc(l.lang)}">${esc(x.text)}</span>${x.tr?`<span class="tr">${esc(x.tr)}</span>`:''}</li>`).join('')}</ul>`:'';
+   const wl=a=>a.map(x=>`<span lang="${esc(l.lang)}">${esc(x)}</span>`).join(', ');
+   $('wSyn').innerHTML=[['Syn.',syn],['Ant.',ant]].filter(x=>x[1].length).map(([h,a])=>`<div><b>${h}</b> ${wl(a)}</div>`).join('');
+   if(syn.length)o.note=['Syn.: '+syn.join(', '),o.note].filter(Boolean).join('. ');
+   const id=r?.idiom&&typeof r.idiom==='object'?{phrase:String(r.idiom.phrase||'').trim(),meaning:String(r.idiom.meaning||'').trim()}:null;
+   if(id?.phrase){
+    const got=()=>S.vocab.some(v=>v.lang===l.lang&&v.word.toLowerCase()===id.phrase.toLowerCase());
+    $('wIdiom').innerHTML=`<div class="idiom"><div><b>Idiom</b> <span lang="${esc(l.lang)}">${esc(id.phrase)}</span>${id.meaning?` — ${esc(id.meaning)}`:''}</div><button id="wSaveId">${got()?'Saved':'Save idiom'}</button></div>`;
+    $('wSaveId').disabled=got();
+    $('wSaveId').onclick=()=>{if(got())return;S.vocab.push({id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:id.phrase,lemma:'',pos:'idiom',meaning:id.meaning,note:'',sentence:c.text,lang:l.lang,lesson:l.title,added:Date.now()});save();syncToggles();$('wSaveId').textContent='Saved';$('wSaveId').disabled=true;toast('Idiom saved to your words.')};
+   }
+   askBox($('wAsk'),{chips:[EchoPrompts.moreWordExamples,...(Array.isArray(r?.explore)?r.explore.map(String):[])],placeholder:'Ask about this word…',
+    prompt:(q,h)=>EchoPrompts.wordQuestion({LN,N,text:c.text,info:`Word: "${w}" (${[o.lemma,o.pos].filter(Boolean).join(', ')}), meaning here: ${o.meaning}.`,history:h,question:q})});
+  };
+  const rows=a=>{$('wInfo').innerHTML=a.filter(x=>x[1]).map(([h,t])=>`<div class="wsec"><b>${h}</b><div>${md(String(t)).replace(/^<p>|<\/p>$/g,'')}</div></div>`).join('')};
+  if(first)return await germanCard(o,first,q,{head,extras,info:rows},signal);
+  o.note=[o.form,o.partners,o.grammar].filter(Boolean).join(' ');
+  extras(r);rows(CARDS.other(r));
  }catch(e){if(curW===o&&!e?.aborted)$('wHead').textContent=e?.message||'Couldn’t look it up.'}
 }
 
