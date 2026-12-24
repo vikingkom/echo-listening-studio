@@ -8,7 +8,7 @@ Everything runs in the browser. There is no server of its own: the page calls Ge
 
 Open **<https://vikingkom.github.io/echo-listening-studio/>**, then **Settings → Gemini API key**. Get a key at [aistudio.google.com](https://aistudio.google.com) (Get API key). A key from a project without billing uses the free tier. Echo checks the key with Google, then keeps it in that browser only. Add it once on each device.
 
-**Groq (optional):** to transcribe with Whisper on Groq, or use its text models, add a key from [console.groq.com](https://console.groq.com) in Settings. Adding the first key switches transcription to Whisper Turbo; you can switch back under **AI models**.
+**Groq (optional):** to transcribe with Whisper on Groq, or use its text models, add a key from [console.groq.com](https://console.groq.com) in Settings. Adding a key doesn't change which models are used: choose Groq's under **AI models**. Without a Gemini key, Groq does every job.
 
 On a phone, use **Add to Home Screen** (iPhone: Share › Add to Home Screen; Android: ⋮ › Install app) to get a full-screen app with its own icon.
 

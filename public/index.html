@@ -1002,9 +1002,9 @@ async function saveGroqKey(key){
   if(key)await EchoGroq.check(key);
   if(key)localStorage.setItem(GQ,key);else localStorage.removeItem(GQ);
   EchoGroq.key=key;
-  if(!key){S.set.models.tx='gemini';delete S.set.groqModels}else if(!had)S.set.models.tx='groq:whisper-large-v3-turbo'; // a first key is there to be used
+  if(!key){S.set.models.tx='gemini';delete S.set.groqModels} // adding a key changes no choice; without a Gemini key, modelOf falls back to Groq
   save();pickAI();openSettings();
-  toast(!key?(hasKey()?'Groq key removed. Gemini does every job again.':'Groq key removed from this browser.'):had?'Groq key replaced.':'Groq is set up: new transcriptions use Whisper Turbo. You can change that under AI models.');
+  toast(!key?(hasKey()?'Groq key removed. Gemini does every job again.':'Groq key removed from this browser.'):had?'Groq key replaced.':hasKey()?'Groq is set up. Choose its models under AI models.':'Groq is set up and does every job.');
  }catch(e){$('gqMsg').textContent=e.message;$('gqMsg').hidden=false}
  b.disabled=false;
 }
@@ -1027,7 +1027,7 @@ async function transcribe(l,blob){
   onProgress:p=>{if(l.job){l.job.progress=Math.round(p*100);upd()}},
   onCues:c=>{if(!l.job?.live)return;raw.push(...c);const n=l.cues.length;l.cues=joinCues(raw);if(l===L()){renderTx();drawTL();if(!n){idx=0;renderStudy()}}}};
  try{
-  const r=onGroq()?await EchoGroq.transcribeFile(blob,l.mediaName||'audio',{...o,model:S.set.models.tx.slice(5)}):await EchoGemini.transcribeFile(blob,l.mediaName||'audio',o);
+  const r=onGroq()?await EchoGroq.transcribeFile(blob,l.mediaName||'audio',{...o,model:modelOf('tx').slice(5)}):await EchoGemini.transcribeFile(blob,l.mediaName||'audio',o);
   if(S.lessons.includes(l))applyJob(l,r);
  }catch(e){if(S.lessons.includes(l)){l.job={state:'error',error:ac.signal.aborted?'Cancelled.':e.message};upd()}}
  delete jobs[l.id];
