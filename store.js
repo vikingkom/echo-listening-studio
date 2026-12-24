@@ -2,6 +2,7 @@
 // One record per lesson and per word, so a change writes only what changed. Small things (settings, which lesson is
 // open) stay in localStorage, and the media files are in their own database (see index.html).
 //   const S = await EchoStore.open();   -> { lessons, vocab, cur, set, demoGone }
+//   EchoStore.word(S, word)            -> stores a saved word again after a change
 //   EchoStore.save(S, lesson, ...)      -> saves settings, words, new and deleted lessons, the open lesson and those named
 // A lesson that is changed while another one is open has to be named, or the change isn't saved.
 (function (g) {
@@ -149,6 +150,8 @@
     lastCur = S.cur;
     if (!queued) { queued = true; queueMicrotask(() => { queued = false; flush(); }); }
   };
+  // a word that was already saved has changed: store it again
+  E.word = async function (s, w) { await E.idle(); words.delete(w.id); E.save(s); };
   // The page may be closed before IndexedDB has finished: what isn't stored yet is also written to localStorage,
   // which is immediate, and put in its place the next time Echo opens.
   function leaving() {

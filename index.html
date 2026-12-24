@@ -9,6 +9,7 @@
 <script src="store.js"></script>
 <script src="prompts.js"></script>
 <script src="gemini.js"></script>
+<script src="dictionary.js"></script>
 <script src="groq.js"></script>
 <meta name="theme-color" content="#2440e6">
 <meta name="mobile-web-app-capable" content="yes">
@@ -859,6 +860,8 @@ function modelsFor(job){
 }
 // before this there was one text model for everything (gemModel): it carries over to each text job
 S.set.models=Object.assign({tx:'gemini',tr:S.set.gemModel,word:S.set.gemModel,explain:S.set.gemModel},S.set.models||{});
+// explanations moved from Flash-Lite to Flash, which makes fewer grammar mistakes: switched once, a later choice stays
+if(!S.set.exFlash){S.set.exFlash=true;const m=S.set.models;if(!m.explain||m.explain==='gemini-flash-lite-latest')m.explain='gemini-flash-latest'}
 const isGroq=m=>String(m).startsWith('groq:');
 // the model a job really uses: the chosen one, or the other service's first when the chosen one is gone or has no key
 function modelOf(job){
@@ -894,13 +897,21 @@ async function gemText(prompt,opts={}){
  catch(e){throw {message:e.message,aborted:e?.name==='AbortError'||opts.signal?.aborted}}
 }
 gemText.json=async(prompt,opts={})=>{
- const {text}=await gemText(prompt,{...opts,json:/JSON/.test(prompt)});
+ const json=/JSON/.test(prompt);
+ try{return readJson(prompt,(await gemText(prompt,{...opts,json})).text)}
+ catch(e){if(!e?.format)throw e}
+ // a broken answer: forget the kept copy and ask once more
+ const drop=()=>{if(opts.cache)delete aicLoad()[aicKey(prompt,json,modelOf(opts.job||'explain'))]};drop();
+ try{return readJson(prompt,(await gemText(prompt,{...opts,json})).text)}catch(e){if(e?.format)drop();throw e}
+};
+function readJson(prompt,text){
+ const bad={message:'The answer didn’t come in the expected format. Try again.',format:true};
  const s=text.replace(/^[\s\S]*?```(?:json)?\s*|```[\s\S]*$/g,'').trim();
- let v;try{v=JSON.parse(s)}catch(e){const m=s.match(/[\[{][\s\S]*[\]}]/);if(!m)throw {message:'The answer didn’t come in the expected format. Try again.'};try{v=JSON.parse(m[0])}catch(e){throw {message:'The answer didn’t come in the expected format. Try again.'}}}
+ let v;try{v=JSON.parse(s)}catch(e){const m=s.match(/[\[{][\s\S]*[\]}]/);if(!m)throw bad;try{v=JSON.parse(m[0])}catch(e){throw bad}}
  // asked for an array but got {"translations": [...]}: unwrap it
  if(/JSON array/.test(prompt)&&!Array.isArray(v)&&v&&typeof v==='object'){const a=Object.values(v).find(Array.isArray);if(a)v=a}
  return v;
-};
+}
 const aiErr=e=>toast(e?.message||'No answer came back. Try again.');
 function pickAI(){
  sample=hasKey()||EchoGroq.key?gemText:null;
@@ -1043,11 +1054,13 @@ function renderEx(c,note){
  askBox(box,{chips:[EchoPrompts.moreLineExamples,...(c.exQ||[])],placeholder:'Ask about this sentence…',
   prompt:(q,h)=>EchoPrompts.lineQuestion({LN,N,text:c.text,explanation:c.ex,history:h,question:q})});
 }
+// the two lines before and after line i, sent along so the answer fits the conversation
+const near=(l,i)=>({before:l.cues.slice(Math.max(0,i-2),i).map(c=>c.text),after:l.cues.slice(i+1,i+3).map(c=>c.text)});
 async function explainLine(){
  const l=L(),c=l.cues[idx],box=$('sEx'),b=$('bEx');box.hidden=false;box.innerHTML='<p class="hint" style="margin:0">Thinking…</p>';b.disabled=true;
  const LN=langName(l.lang),N=S.set.native;
  try{
-  const r=await sample(EchoPrompts.explainLine({LN,N,text:c.text,who:c.who}),{onText:({text})=>{if(l.cues[idx]===c){box.innerHTML='<div class="md">'+md(splitQ(text).text)+'</div>'}}});
+  const r=await sample(EchoPrompts.explainLine({LN,N,text:c.text,who:c.who,...near(l,idx)}),{onText:({text})=>{if(l.cues[idx]===c){box.innerHTML='<div class="md">'+md(splitQ(text).text)+'</div>'}}});
   const sp=splitQ(r.text.trim());c.ex=sp.text;c.exQ=sp.qs.slice(0,4);save(l);if(l.cues[idx]===c)renderEx(c);
  }catch(e){
   if(l.cues[idx]===c)renderEx(c,e?.message||'No answer came back. Try again.');
@@ -1151,13 +1164,16 @@ async function lookup(w,i,k){
  try{
   const LN=langName(l.lang),N=S.set.native;
   lookupAC?.abort();lookupAC=new AbortController();
-  const r=await sample.json(EchoPrompts.word({LN,N,word:w,text:c.text}),{job:'word',cache:true,signal:lookupAC.signal});
+  const r=await sample.json(EchoPrompts.word({LN,N,word:w,text:c.text,...near(l,i)}),{job:'word',cache:true,signal:lookupAC.signal});
   if(curW!==o)return;
   for(const k of ['lemma','pos','meaning','form','partners','grammar','prepositions','parts'])o[k]=String(r?.[k]??'').trim();
   const lst=v=>(Array.isArray(v)?v:String(v||'').split(/[,;]/)).map(x=>String(x).trim()).filter(Boolean);
   const syn=lst(r?.synonyms),ant=lst(r?.antonyms);
   o.note=[o.form,o.partners,o.grammar].filter(Boolean).join(' ');
-  $('wHead').textContent=[o.lemma&&o.lemma.toLowerCase()!==w.toLowerCase()?o.lemma:'',o.pos].filter(Boolean).join(' · ');
+  const head=()=>{$('wHead').textContent=[o.lemma&&o.lemma.toLowerCase()!==w.toLowerCase()?o.lemma:'',o.pos].filter(Boolean).join(' · ')};head();
+  // gender, plural and verb forms checked in Wiktionary; a word saved in the meantime is corrected too
+  EchoDict.lemma(l.lang,r).then(x=>{if(!x)return;o.lemma=x;if(S.vocab.includes(o))EchoStore.word(S,o);
+   if(curW===o){head();$('wHead').insertAdjacentHTML('beforeend',` · <a href="https://de.wiktionary.org/wiki/${encodeURIComponent(String(r.base).trim())}" target="_blank" rel="noopener">Wiktionary</a>`)}});
   if(o.parts&&/…|\.\.\./.test(o.parts)){ // a split verb: show it whole and mark its other part in the sentence
    box.querySelector('.wh h3').textContent=o.parts.replace(/\.\.\./g,'…');
    o.word=o.parts.replace(/\.\.\./g,'…');
